@@ -1,0 +1,9 @@
+{
+  "name": "snake-web",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "贪吃蛇网站 · 纯前端单机版",
+  "scripts": {
+    "test": "node tests/run-tests.js"
+  }
+}

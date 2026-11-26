@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="classic">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>经典贪吃蛇 · 纯前端单机版</title>
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div id="app-container">
+    <!-- 顶部控制与看板 -->
+    <header id="top-header">
+      <div class="scoreboard">
+        <div class="score-box">
+          <span class="label">当前得分</span>
+          <span id="current-score" class="value">0</span>
+        </div>
+        <div class="score-box">
+          <span class="label">历史最高</span>
+          <span id="high-score" class="value">0</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-play-pause" class="btn btn-primary" aria-label="开始游戏">开始 (空格)</button>
+        <button id="btn-restart" class="btn" aria-label="重新开始">重置 (R)</button>
+        <button id="btn-mute" class="btn btn-icon" aria-label="声音切换">🔊</button>
+        <button id="btn-leaderboard" class="btn btn-icon" aria-label="排行榜">🏆</button>
+        <button id="btn-settings" class="btn btn-icon" aria-label="设置">⚙️</button>
+      </div>
+    </header>
+
+    <!-- 游戏画布视口 -->
+    <main id="canvas-container">
+      <canvas id="game-canvas" width="600" height="600"></canvas>
+
+      <!-- 待机就绪遮罩 -->
+      <div id="ready-overlay" class="overlay">
+        <h2>经典贪吃蛇</h2>
+        <p>按空格键或点击【开始】启动</p>
+      </div>
+
+      <!-- 暂停提示遮罩 -->
+      <div id="pause-overlay" class="overlay hidden">
+        <h2>游戏已暂停</h2>
+        <p>按 P 键或点击【继续】恢复</p>
+      </div>
+    </main>
+
+    <!-- 桌面端快捷键提示 -->
+    <footer id="shortcuts-bar">
+      <span class="shortcut-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 转向</span>
+      <span class="shortcut-item"><kbd>空格</kbd> 开始/暂停</span>
+      <span class="shortcut-item"><kbd>P</kbd> 暂停</span>
+      <span class="shortcut-item"><kbd>R</kbd> 重新开始</span>
+    </footer>
+
+    <!-- 移动端虚拟方向按键 -->
+    <div id="mobile-controls">
+      <div class="dpad">
+        <button id="vbtn-up" class="vbtn vbtn-up" aria-label="向上">▲</button>
+        <button id="vbtn-left" class="vbtn vbtn-left" aria-label="向左">◀</button>
+        <button id="vbtn-right" class="vbtn vbtn-right" aria-label="向右">▶</button>
+        <button id="vbtn-down" class="vbtn vbtn-down" aria-label="向下">▼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏结束/通关结算弹窗 -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">💀 游戏结束</h3>
+      </div>
+      <div class="modal-body">
+        <div class="settlement-score-box">
+          <div class="score-title">最终得分</div>
+          <div id="modal-final-score" class="final-num">0</div>
+        </div>
+
+        <div id="rank-form-container" class="rank-form hidden">
+          <label for="player-name-input">🎉 恭喜创下佳绩，荣登排行榜！输入昵称：</label>
+          <input type="text" id="player-name-input" class="input-text" maxlength="12" placeholder="请输入昵称 (最多12字)" value="Player 1">
+          <button id="btn-submit-rank" class="btn btn-primary" style="margin-top: 8px;">保存上榜战绩</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-play-again" class="btn btn-primary">再玩一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 本地排行榜弹窗 -->
+  <div id="leaderboard-modal" class="modal-backdrop hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🏆 本地排行榜 (Top 10)</h3>
+        <button id="btn-close-leaderboard" class="close-btn" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body">
+        <ul id="leaderboard-list" class="leaderboard-list">
+          <!-- 动态渲染 -->
+        </ul>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button id="btn-clear-leaderboard" class="btn btn-danger">清空排行榜</button>
+        <button id="btn-close-leaderboard-footer" class="btn" onclick="document.getElementById('leaderboard-modal').classList.add('hidden')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 个性化设置弹窗 -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ 游戏设置</h3>
+        <button id="btn-close-settings" class="close-btn" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-row">
+          <label for="select-theme">主题皮肤</label>
+          <select id="select-theme" class="select-ctrl">
+            <option value="classic">经典绿黑 (Classic 8-bit)</option>
+            <option value="neon">赛博霓虹 (Cyber Neon)</option>
+            <option value="retro">复古掌机 (GameBoy Retro)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="select-difficulty">游戏难度 (速度)</label>
+          <select id="select-difficulty" class="select-ctrl">
+            <option value="easy">简单 (Easy - 180ms)</option>
+            <option value="normal">普通 (Normal - 120ms)</option>
+            <option value="hard">困难 (Hard - 75ms)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="toggle-sound">开启音效</label>
+          <input type="checkbox" id="toggle-sound" class="checkbox-ctrl" checked>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-settings-footer" class="btn btn-primary" onclick="document.getElementById('settings-modal').classList.add('hidden')">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 纯原生 ES6 模块入口 -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

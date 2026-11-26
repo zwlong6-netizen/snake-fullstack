@@ -1,0 +1,199 @@
+/**
+ * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
+ * @description: DOM 界面管理与控制，包含看板、模态框、事件挂载及 XSS 防御渲染
+ */
+export class UIManager {
+  constructor() {
+    this.dom = {};
+  }
+
+  initElements() {
+    if (typeof document === 'undefined') return;
+
+    this.dom = {
+      scoreValue: document.getElementById('current-score'),
+      highScoreValue: document.getElementById('high-score'),
+      btnPlayPause: document.getElementById('btn-play-pause'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnMute: document.getElementById('btn-mute'),
+      btnLeaderboard: document.getElementById('btn-leaderboard'),
+      btnSettings: document.getElementById('btn-settings'),
+
+      // 遮罩提示
+      readyOverlay: document.getElementById('ready-overlay'),
+      pauseOverlay: document.getElementById('pause-overlay'),
+
+      // 结算弹窗
+      gameOverModal: document.getElementById('gameover-modal'),
+      modalTitle: document.getElementById('modal-title'),
+      modalFinalScore: document.getElementById('modal-final-score'),
+      rankFormContainer: document.getElementById('rank-form-container'),
+      playerNameInput: document.getElementById('player-name-input'),
+      btnSubmitRank: document.getElementById('btn-submit-rank'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+
+      // 排行榜弹窗
+      leaderboardModal: document.getElementById('leaderboard-modal'),
+      leaderboardList: document.getElementById('leaderboard-list'),
+      btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
+      btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
+
+      // 设置弹窗
+      settingsModal: document.getElementById('settings-modal'),
+      selectTheme: document.getElementById('select-theme'),
+      selectDifficulty: document.getElementById('select-difficulty'),
+      toggleSound: document.getElementById('toggle-sound'),
+      btnCloseSettings: document.getElementById('btn-close-settings'),
+
+      // 移动端控制器
+      mobileControls: document.getElementById('mobile-controls')
+    };
+  }
+
+  /**
+   * 刷新顶部计分看板
+   * @param {number} currentScore 
+   * @param {number} highScore 
+   */
+  updateScoreboard(currentScore, highScore) {
+    if (this.dom.scoreValue) {
+      this.dom.scoreValue.textContent = String(currentScore);
+    }
+    if (this.dom.highScoreValue) {
+      this.dom.highScoreValue.textContent = String(highScore);
+    }
+  }
+
+  /**
+   * 状态流转时更新界面提示
+   * @param {string} state - READY | PLAYING | PAUSED | GAME_OVER | VICTORY
+   */
+  onGameStateChange(state) {
+    if (this.dom.btnPlayPause) {
+      if (state === 'PLAYING') {
+        this.dom.btnPlayPause.textContent = '暂停 (P)';
+        this.dom.btnPlayPause.setAttribute('aria-label', '暂停游戏');
+      } else if (state === 'PAUSED') {
+        this.dom.btnPlayPause.textContent = '继续 (P)';
+        this.dom.btnPlayPause.setAttribute('aria-label', '继续游戏');
+      } else {
+        this.dom.btnPlayPause.textContent = '开始 (空格)';
+        this.dom.btnPlayPause.setAttribute('aria-label', '开始游戏');
+      }
+    }
+
+    if (this.dom.readyOverlay) {
+      this.dom.readyOverlay.classList.toggle('hidden', state !== 'READY');
+    }
+    if (this.dom.pauseOverlay) {
+      this.dom.pauseOverlay.classList.toggle('hidden', state !== 'PAUSED');
+    }
+  }
+
+  /**
+   * 弹出游戏结算弹窗
+   * @param {Object} options
+   */
+  showGameOverModal({ isVictory, score, isEligible, defaultName = 'Player 1' }) {
+    if (!this.dom.gameOverModal) return;
+
+    if (this.dom.modalTitle) {
+      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 游戏结束';
+    }
+    if (this.dom.modalFinalScore) {
+      this.dom.modalFinalScore.textContent = String(score);
+    }
+
+    if (this.dom.rankFormContainer) {
+      if (isEligible) {
+        this.dom.rankFormContainer.classList.remove('hidden');
+        if (this.dom.playerNameInput) {
+          this.dom.playerNameInput.value = defaultName;
+          setTimeout(() => this.dom.playerNameInput.focus(), 100);
+        }
+      } else {
+        this.dom.rankFormContainer.classList.add('hidden');
+      }
+    }
+
+    this.dom.gameOverModal.classList.remove('hidden');
+  }
+
+  hideGameOverModal() {
+    if (this.dom.gameOverModal) {
+      this.dom.gameOverModal.classList.add('hidden');
+    }
+  }
+
+  /**
+   * 弹出并渲染排行榜（严格使用 textContent 防御 XSS）
+   * @param {Array} list 
+   */
+  showLeaderboardModal(list) {
+    if (!this.dom.leaderboardModal || !this.dom.leaderboardList) return;
+
+    this.dom.leaderboardList.innerHTML = '';
+
+    if (!list || list.length === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'leaderboard-empty';
+      emptyLi.textContent = '暂无记录，快去创造佳绩吧！';
+      this.dom.leaderboardList.appendChild(emptyLi);
+    } else {
+      list.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.className = 'leaderboard-item';
+
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'rank-num';
+        rankSpan.textContent = `#${index + 1}`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'player-name';
+        nameSpan.textContent = item.playerName || 'Unknown'; // textContent 防御 XSS
+
+        const diffSpan = document.createElement('span');
+        diffSpan.className = 'difficulty-tag';
+        diffSpan.textContent = (item.difficulty || 'normal').toUpperCase();
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'score-num';
+        scoreSpan.textContent = `${item.score} 分`;
+
+        li.appendChild(rankSpan);
+        li.appendChild(nameSpan);
+        li.appendChild(diffSpan);
+        li.appendChild(scoreSpan);
+
+        this.dom.leaderboardList.appendChild(li);
+      });
+    }
+
+    this.dom.leaderboardModal.classList.remove('hidden');
+  }
+
+  hideLeaderboardModal() {
+    if (this.dom.leaderboardModal) {
+      this.dom.leaderboardModal.classList.add('hidden');
+    }
+  }
+
+  showSettingsModal() {
+    if (this.dom.settingsModal) {
+      this.dom.settingsModal.classList.remove('hidden');
+    }
+  }
+
+  hideSettingsModal() {
+    if (this.dom.settingsModal) {
+      this.dom.settingsModal.classList.add('hidden');
+    }
+  }
+
+  updateMuteButton(soundEnabled) {
+    if (this.dom.btnMute) {
+      this.dom.btnMute.textContent = soundEnabled ? '🔊' : '🔇';
+      this.dom.btnMute.setAttribute('aria-label', soundEnabled ? '点击静音' : '点击开启声音');
+    }
+  }
+}

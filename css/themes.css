@@ -1,0 +1,44 @@
+/* 经典像素主题 Classic */
+:root, [data-theme="classic"] {
+  --page-bg: #0a0a0a;
+  --text-color: #ffffff;
+  --text-muted: #888888;
+  --panel-bg: #1e1e1e;
+  --panel-border: #333333;
+  --accent-color: #4CAF50;
+  --btn-bg: #2a2a2a;
+  --btn-border: #444444;
+  --btn-hover-bg: #3a3a3a;
+  --canvas-bg: #121212;
+  --canvas-border: #333333;
+}
+
+/* 赛博霓虹主题 Neon */
+[data-theme="neon"] {
+  --page-bg: #07090e;
+  --text-color: #e0f8ff;
+  --text-muted: #648299;
+  --panel-bg: #0d121f;
+  --panel-border: #00f3ff44;
+  --accent-color: #00f3ff;
+  --btn-bg: #141b2e;
+  --btn-border: #00f3ff66;
+  --btn-hover-bg: #1a2542;
+  --canvas-bg: #0d0f18;
+  --canvas-border: #00f3ff88;
+}
+
+/* 复古掌机主题 Retro GameBoy */
+[data-theme="retro"] {
+  --page-bg: #748058;
+  --text-color: #1f240a;
+  --text-muted: #3d4619;
+  --panel-bg: #8b956d;
+  --panel-border: #3f471e;
+  --accent-color: #1f240a;
+  --btn-bg: #7e8961;
+  --btn-border: #3f471e;
+  --btn-hover-bg: #6f7b53;
+  --canvas-bg: #8b956d;
+  --canvas-border: #1f240a;
+}
