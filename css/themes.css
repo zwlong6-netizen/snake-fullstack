@@ -1,9 +1,29 @@
-/* 赛博霓虹主题 Neon (v1.1 默认主打) */
-:root, [data-theme="neon"] {
+/* =========================================================
+   昼夜双主题体系 (Day & Night) 与历史主题兼容 (v1.2)
+   ========================================================= */
+
+/* 白天模式 (Day / Light) - 极简清爽高对比度 */
+:root, [data-theme="day"] {
+  --page-bg: #f4f6fa;
+  --text-color: #1a202c;
+  --text-muted: #718096;
+  --panel-bg: rgba(255, 255, 255, 0.9);
+  --panel-border: rgba(0, 102, 204, 0.25);
+  --accent-color: #0066cc;
+  --accent-glow: 0 4px 14px rgba(0, 102, 204, 0.25);
+  --btn-bg: #e8ecf4;
+  --btn-border: #d0d7e5;
+  --btn-hover-bg: #dbe2ee;
+  --canvas-bg: #ffffff;
+  --canvas-border: rgba(0, 102, 204, 0.4);
+}
+
+/* 黑夜模式 (Night / Dark) - 赛博深空暗黑 HUD */
+[data-theme="night"], [data-theme="neon"] {
   --page-bg: #07090e;
   --text-color: #e0f8ff;
   --text-muted: #648299;
-  --panel-bg: rgba(13, 18, 31, 0.8);
+  --panel-bg: rgba(13, 18, 31, 0.82);
   --panel-border: rgba(0, 243, 255, 0.4);
   --accent-color: #00f3ff;
   --accent-glow: 0 0 15px rgba(0, 243, 255, 0.65);
@@ -14,7 +34,7 @@
   --canvas-border: rgba(0, 243, 255, 0.6);
 }
 
-/* 经典像素主题 Classic */
+/* 经典绿黑主题 Classic */
 [data-theme="classic"] {
   --page-bg: #0a0a0a;
   --text-color: #ffffff;

@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/audio/WebAudioEngine.js
- * @description: Web Audio 统一音频引擎门面 (集成短促音效与 Lookahead 8-bit BGM)
+ * @description: Web Audio 统一音频门面 (v1.2: 增补特殊道具金苹果、加速果、减速果、修剪剪刀音效)
  */
 import { BgmSynthesizer } from './BgmSynthesizer.js';
 
@@ -12,9 +12,6 @@ export class WebAudioEngine {
     this.bgm = null;
   }
 
-  /**
-   * 确保或激活 AudioContext
-   */
   initContext() {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
@@ -77,7 +74,7 @@ export class WebAudioEngine {
   }
 
   /**
-   * 进食音效：正弦波 600Hz 快速线性跃升至 880Hz（0.08 秒）
+   * 普通进食音效：正弦波 600Hz 快速线性跃升至 880Hz（0.08 秒）
    */
   playEatSound() {
     if (!this.soundEnabled) return;
@@ -101,6 +98,119 @@ export class WebAudioEngine {
 
       osc.start(now);
       osc.stop(now + 0.08);
+    } catch (e) {}
+  }
+
+  /**
+   * 金苹果吞食音效：高昂双音琶音 (方波 880Hz -> 1174Hz, 0.15s)
+   */
+  playGoldenEatSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1174.66, now + 0.07);
+
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /**
+   * 加速果吞食音效：向上推背滑音 (锯齿波 400Hz -> 820Hz, 0.12s)
+   */
+  playSpeedUpSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(400, now);
+      osc.frequency.exponentialRampToValueAtTime(820, now + 0.12);
+
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } catch (e) {}
+  }
+
+  /**
+   * 减速果吞食音效：向下柔和滑音 (正弦波 600Hz -> 300Hz, 0.15s)
+   */
+  playSlowDownSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.linearRampToValueAtTime(300, now + 0.15);
+
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /**
+   * 修剪剪刀果吞食音效：连续两次清脆咔哒声 (方波 520Hz, 0.08s)
+   */
+  playShrinkSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      [0, 0.04].forEach(offset => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(520, now + offset);
+
+        gain.gain.setValueAtTime(0.2, now + offset);
+        gain.gain.linearRampToValueAtTime(0.01, now + offset + 0.03);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.03);
+      });
     } catch (e) {}
   }
 

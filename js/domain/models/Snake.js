@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/Snake.js
- * @description: 蛇实体，严格封装节点状态与移动进食行为
+ * @description: 蛇实体，严格封装节点状态与移动进食行为 (v1.2 增补安全修剪方法 shrink)
  */
 import { Direction } from './Direction.js';
 import { CellCoordinate } from './CellCoordinate.js';
@@ -40,20 +40,10 @@ export class Snake {
     return this._currentDirection;
   }
 
-  /**
-   * 预判下一步移动将到达的蛇头目标坐标
-   * @param {Object} direction 
-   * @returns {CellCoordinate}
-   */
   peekNextHead(direction = this._currentDirection) {
     return this.head.translate(direction.dx, direction.dy);
   }
 
-  /**
-   * 转向（自保：反向无效）
-   * @param {Object} newDirection 
-   * @returns {boolean} 是否成功改变方向
-   */
   changeDirection(newDirection) {
     if (!newDirection) return false;
     if (Direction.isOpposite(this._currentDirection, newDirection)) {
@@ -63,37 +53,34 @@ export class Snake {
     return true;
   }
 
-  /**
-   * 执行一步标准前进（无进食，末尾弹出）
-   * @param {CellCoordinate} nextHead 
-   */
   move(nextHead) {
     this._segments.unshift(nextHead);
     this._segments.pop();
   }
 
-  /**
-   * 执行进食成长前进（末尾不弹出，身长+1）
-   * @param {CellCoordinate} nextHead 
-   */
   growAndMove(nextHead) {
     this._segments.unshift(nextHead);
   }
 
   /**
-   * 检查目标坐标是否在自身身躯上（除蛇头之外）
-   * @param {CellCoordinate} coord 
-   * @returns {boolean}
+   * 安全修剪身长 (v1.2: 特殊道具剪刀果效果)
+   * @param {number} [reduceCount=3] 欲缩减的节数
+   * @param {number} [minLength=3] 保底身长，不得低于初始长度
+   * @returns {boolean} 是否成功修剪了长度
    */
+  shrink(reduceCount = 3, minLength = 3) {
+    const targetLength = Math.max(minLength, this._segments.length - reduceCount);
+    if (this._segments.length > targetLength) {
+      this._segments = this._segments.slice(0, targetLength);
+      return true;
+    }
+    return false;
+  }
+
   occupiesBody(coord) {
     return this.body.some(seg => seg.equals(coord));
   }
 
-  /**
-   * 检查目标坐标是否在整条蛇身上（包含蛇头）
-   * @param {CellCoordinate} coord 
-   * @returns {boolean}
-   */
   occupies(coord) {
     return this._segments.some(seg => seg.equals(coord));
   }

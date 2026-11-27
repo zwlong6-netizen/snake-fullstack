@@ -4,9 +4,9 @@
 // >>>>> File: js/common/Constants.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/common/Constants.js
- * @description: 业务与视听常量配置 (v1.1)
+ * @description: 业务与视听常量配置 (v1.2: 升级 Schema 1.2、昼夜主题及特殊道具枚举)
  */
-const SCHEMA_VERSION = '1.1';
+const SCHEMA_VERSION = '1.2';
 
 const STORAGE_KEYS = Object.freeze({
   PREFERENCES: 'snake_game_v1_preferences',
@@ -16,10 +16,10 @@ const STORAGE_KEYS = Object.freeze({
 
 const DEFAULT_PREFERENCES = Object.freeze({
   version: SCHEMA_VERSION,
-  theme: 'neon', // v1.1 默认推荐赛博霓虹
+  theme: 'day', // v1.2 默认推荐白天明亮模式
   difficulty: 'normal',
   soundEnabled: true,
-  bgmEnabled: true, // v1.1 增补
+  bgmEnabled: true,
   lastPlayerName: 'Player 1'
 });
 
@@ -27,6 +27,17 @@ const TICK_INTERVAL_MS = Object.freeze({
   easy: 180,
   normal: 120,
   hard: 75
+});
+
+/**
+ * 食物与道具类型枚举
+ */
+const FoodType = Object.freeze({
+  APPLE: 'apple',         // 普通红苹果 (常驻, +1节, 标准分)
+  GOLDEN: 'golden',       // 金苹果 (限时 80 ticks, +1节, 3倍分)
+  SPEED_UP: 'speed_up',   // 烈火加速果 (常驻, +1节, 移速+35% 持续40 ticks)
+  SLOW_DOWN: 'slow_down', // 寒冰减速果 (常驻, +1节, 移速-35% 持续40 ticks)
+  SHRINK: 'shrink'        // 缩身剪刀果 (常驻, 身长减3节保底3, 标准分)
 });
 
 // >>>>> File: js/domain/models/CellCoordinate.js >>>>>
@@ -92,21 +103,27 @@ const Direction = Object.freeze({
 // >>>>> File: js/domain/models/Food.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/Food.js
- * @description: 食物值对象
+ * @description: 增强版食物值对象，携带道具类型与倒计时属性 (v1.2)
  */
+
+
+
 
 
 class Food {
   /**
    * @param {CellCoordinate} coordinate 
-   * @param {string} [type='apple']
+   * @param {string} [type=FoodType.APPLE]
+   * @param {number} [ttl=0] - 存活时间 (Tick数)，0 为永久常驻
    */
-  constructor(coordinate, type = 'apple') {
-    if (!(coordinate instanceof CellCoordinate)) {
-      throw new TypeError('coordinate must be an instance of CellCoordinate');
+  constructor(coordinate, type = FoodType.APPLE, ttl = 0) {
+    if (!coordinate) {
+      throw new TypeError('coordinate is required');
     }
     this.coordinate = coordinate;
     this.type = type;
+    this.ttl = Math.max(0, Math.floor(ttl));
+    this.initialTtl = this.ttl;
     Object.freeze(this);
   }
 
@@ -118,11 +135,20 @@ class Food {
     return this.coordinate.y;
   }
 
+  get isTemporary() {
+    return this.initialTtl > 0;
+  }
+
   /**
-   * 判定是否与某坐标重合
-   * @param {CellCoordinate} coord 
-   * @returns {boolean}
+   * 创建下一个生命周期状态的 Food（不可变对象推演）
+   * @returns {Food|null} ttl 耗尽返回 null
    */
+  decay() {
+    if (!this.isTemporary) return this;
+    if (this.ttl <= 1) return null;
+    return new Food(this.coordinate, this.type, this.ttl - 1);
+  }
+
   occupies(coord) {
     return this.coordinate.equals(coord);
   }
@@ -131,7 +157,7 @@ class Food {
 // >>>>> File: js/domain/models/Snake.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/Snake.js
- * @description: 蛇实体，严格封装节点状态与移动进食行为
+ * @description: 蛇实体，严格封装节点状态与移动进食行为 (v1.2 增补安全修剪方法 shrink)
  */
 
 
@@ -171,20 +197,10 @@ class Snake {
     return this._currentDirection;
   }
 
-  /**
-   * 预判下一步移动将到达的蛇头目标坐标
-   * @param {Object} direction 
-   * @returns {CellCoordinate}
-   */
   peekNextHead(direction = this._currentDirection) {
     return this.head.translate(direction.dx, direction.dy);
   }
 
-  /**
-   * 转向（自保：反向无效）
-   * @param {Object} newDirection 
-   * @returns {boolean} 是否成功改变方向
-   */
   changeDirection(newDirection) {
     if (!newDirection) return false;
     if (Direction.isOpposite(this._currentDirection, newDirection)) {
@@ -194,37 +210,34 @@ class Snake {
     return true;
   }
 
-  /**
-   * 执行一步标准前进（无进食，末尾弹出）
-   * @param {CellCoordinate} nextHead 
-   */
   move(nextHead) {
     this._segments.unshift(nextHead);
     this._segments.pop();
   }
 
-  /**
-   * 执行进食成长前进（末尾不弹出，身长+1）
-   * @param {CellCoordinate} nextHead 
-   */
   growAndMove(nextHead) {
     this._segments.unshift(nextHead);
   }
 
   /**
-   * 检查目标坐标是否在自身身躯上（除蛇头之外）
-   * @param {CellCoordinate} coord 
-   * @returns {boolean}
+   * 安全修剪身长 (v1.2: 特殊道具剪刀果效果)
+   * @param {number} [reduceCount=3] 欲缩减的节数
+   * @param {number} [minLength=3] 保底身长，不得低于初始长度
+   * @returns {boolean} 是否成功修剪了长度
    */
+  shrink(reduceCount = 3, minLength = 3) {
+    const targetLength = Math.max(minLength, this._segments.length - reduceCount);
+    if (this._segments.length > targetLength) {
+      this._segments = this._segments.slice(0, targetLength);
+      return true;
+    }
+    return false;
+  }
+
   occupiesBody(coord) {
     return this.body.some(seg => seg.equals(coord));
   }
 
-  /**
-   * 检查目标坐标是否在整条蛇身上（包含蛇头）
-   * @param {CellCoordinate} coord 
-   * @returns {boolean}
-   */
   occupies(coord) {
     return this._segments.some(seg => seg.equals(coord));
   }
@@ -278,7 +291,7 @@ class CollisionDetector {
 // >>>>> File: js/domain/services/FoodSpawner.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/services/FoodSpawner.js
- * @description: 食物防刷在蛇身的安全随机生成算法
+ * @description: 食物防刷在蛇身的安全随机生成算法 (v1.2 道具权重抽奖轮盘)
  */
 
 
@@ -291,14 +304,23 @@ class FoodSpawner {
   constructor(gridWidth = 20, gridHeight = 20) {
     this.gridWidth = gridWidth;
     this.gridHeight = gridHeight;
+
+    // 道具权重生成概率配置表: 普通 80%, 金苹果 10% (限时80 ticks), 加速果 5%, 减速果 3%, 修剪剪刀 2%
+    this.weights = [
+      { type: FoodType.APPLE, weight: 80, ttl: 0 },
+      { type: FoodType.GOLDEN, weight: 10, ttl: 80 },
+      { type: FoodType.SPEED_UP, weight: 5, ttl: 0 },
+      { type: FoodType.SLOW_DOWN, weight: 3, ttl: 0 },
+      { type: FoodType.SHRINK, weight: 2, ttl: 0 }
+    ];
   }
 
   /**
-   * 在剩余可用空网格中随机选取并实例化 Food
-   * @param {Object} snake - 需提供 segments 属性
-   * @returns {Food|null} 当占满全屏时返回 null 表示通关
+   * 获取所有未被蛇身占据的可用坐标
+   * @param {Object} snake 
+   * @returns {CellCoordinate[]}
    */
-  spawn(snake) {
+  _getAvailableCells(snake) {
     const occupiedSet = new Set();
     if (snake && snake.segments) {
       for (const seg of snake.segments) {
@@ -314,21 +336,54 @@ class FoodSpawner {
         }
       }
     }
+    return availableCells;
+  }
 
+  /**
+   * 随机抽取一种食物类型配置
+   * @returns {{type: string, ttl: number}}
+   */
+  _pickRandomItemConfig() {
+    const totalWeight = this.weights.reduce((sum, item) => sum + item.weight, 0);
+    let rand = Math.random() * totalWeight;
+    for (const item of this.weights) {
+      if (rand < item.weight) {
+        return item;
+      }
+      rand -= item.weight;
+    }
+    return this.weights[0];
+  }
+
+  /**
+   * 在剩余可用空网格中随机选取并实例化 Food
+   * @param {Object} snake
+   * @param {string} [forceType=null] 允许指定生成的食物类型（测试或保底使用）
+   * @returns {Food|null} 当占满全屏时返回 null 表示通关
+   */
+  spawn(snake, forceType = null) {
+    const availableCells = this._getAvailableCells(snake);
     if (availableCells.length === 0) {
-      return null; // 全棋盘占满胜利
+      return null;
     }
 
     const randomIndex = Math.floor(Math.random() * availableCells.length);
     const chosenCoord = availableCells[randomIndex];
-    return new Food(chosenCoord);
+
+    if (forceType) {
+      const match = this.weights.find(w => w.type === forceType) || { type: forceType, ttl: 0 };
+      return new Food(chosenCoord, match.type, match.ttl);
+    }
+
+    const itemConfig = this._pickRandomItemConfig();
+    return new Food(chosenCoord, itemConfig.type, itemConfig.ttl);
   }
 }
 
 // >>>>> File: js/domain/models/GameSession.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/GameSession.js
- * @description: 单局游戏会话聚合根，管理生命周期与状态跃迁
+ * @description: 单局游戏会话聚合根，管理生命周期与状态跃迁 (v1.2: 道具生效与时钟衰退、Buff调度)
  */
 
 
@@ -358,14 +413,17 @@ class GameSession {
     this.collisionDetector = collisionDetector;
     this.foodSpawner = foodSpawner;
 
+    // 当前处于激活状态的速度 Buff: { type: 'speed_up' | 'slow_down' | null, remainingTicks: 0 }
+    this.activeBuff = null;
+
     // 初始化蛇身：默认头部(9, 10), 身体(8, 10), (7, 10)，朝向 RIGHT
     const initHead = new CellCoordinate(9, 10);
     const initBody1 = new CellCoordinate(8, 10);
     const initBody2 = new CellCoordinate(7, 10);
     this.snake = new Snake([initHead, initBody1, initBody2], Direction.RIGHT);
 
-    // 生成首个食物
-    this.food = this.foodSpawner.spawn(this.snake);
+    // 生成首个食物 (开局首颗保证为普通苹果)
+    this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE);
 
     // 难度得分基数映射
     this.scoreMap = Object.freeze({
@@ -399,11 +457,6 @@ class GameSession {
     return false;
   }
 
-  /**
-   * 处理方向转向指令
-   * @param {Object} newDirection 
-   * @returns {boolean}
-   */
   changeDirection(newDirection) {
     if (this.state !== SessionState.PLAYING) return false;
     return this.snake.changeDirection(newDirection);
@@ -411,50 +464,106 @@ class GameSession {
 
   /**
    * 核心驱动步进：每个 Tick 触发一次
-   * @returns {Object} 步进结果包 { type, score, pointsAdded, food, reason, head }
+   * @returns {Object} 步进结果包 { type, score, pointsAdded, food, reason, head, buff, foodType }
    */
   step() {
     if (this.state !== SessionState.PLAYING) {
       return { type: 'NOOP' };
     }
 
+    // 1. 食物生命期衰减与超时处理 (如金苹果 80 ticks)
+    if (this.food && this.food.isTemporary) {
+      const nextFoodState = this.food.decay();
+      if (!nextFoodState) {
+        // 限时到期消失，重新生成一颗普通苹果保底
+        this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE);
+      } else {
+        this.food = nextFoodState;
+      }
+    }
+
+    // 2. 推进生效中的移速 Buff 倒计时
+    if (this.activeBuff) {
+      this.activeBuff.remainingTicks--;
+      if (this.activeBuff.remainingTicks <= 0) {
+        this.activeBuff = null;
+      }
+    }
+
     const nextHead = this.snake.peekNextHead();
 
-    // 1. 边界撞墙检查
+    // 3. 边界撞墙检查
     if (this.collisionDetector.isOutOfBounds(nextHead)) {
       this.state = SessionState.GAME_OVER;
-      return { type: 'COLLISION', reason: 'WALL', score: this.score };
+      return { type: 'COLLISION', reason: 'WALL', score: this.score, buff: this.activeBuff };
     }
 
-    // 2. 自咬检查
+    // 4. 自咬检查
     if (this.collisionDetector.isSelfBite(nextHead, this.snake)) {
       this.state = SessionState.GAME_OVER;
-      return { type: 'COLLISION', reason: 'SELF', score: this.score };
+      return { type: 'COLLISION', reason: 'SELF', score: this.score, buff: this.activeBuff };
     }
 
-    // 3. 进食判定
+    // 5. 进食判定与不同道具效果结算
     if (this.food && (this.food.occupies ? this.food.occupies(nextHead) : nextHead.equals(this.food))) {
-      this.snake.growAndMove(nextHead);
-      const points = this.scoreMap[this.difficulty] || 20;
+      const eatenFoodType = this.food.type || FoodType.APPLE;
+      const basePoints = this.scoreMap[this.difficulty] || 20;
+      let points = basePoints;
+
+      // 依据食物种类执行道具效果
+      switch (eatenFoodType) {
+        case FoodType.GOLDEN:
+          // 金苹果：3 倍暴击得分，正常长 1 节
+          points = basePoints * 3;
+          this.snake.growAndMove(nextHead);
+          break;
+
+        case FoodType.SPEED_UP:
+          // 烈火加速果：标准得分，长 1 节，赋予 40 ticks 加速 Buff
+          this.snake.growAndMove(nextHead);
+          this.activeBuff = { type: FoodType.SPEED_UP, remainingTicks: 40 };
+          break;
+
+        case FoodType.SLOW_DOWN:
+          // 寒冰减速果：标准得分，长 1 节，赋予 40 ticks 减速 Buff
+          this.snake.growAndMove(nextHead);
+          this.activeBuff = { type: FoodType.SLOW_DOWN, remainingTicks: 40 };
+          break;
+
+        case FoodType.SHRINK:
+          // 缩身剪刀果：标准移动一格（先前进），随后修剪身长 3 节 (保底 3 节)
+          this.snake.move(nextHead);
+          this.snake.shrink(3, 3);
+          break;
+
+        case FoodType.APPLE:
+        default:
+          // 普通红苹果：标准得分，长 1 节
+          this.snake.growAndMove(nextHead);
+          break;
+      }
+
       this.score += points;
 
       const nextFood = this.foodSpawner.spawn(this.snake);
       if (!nextFood) {
         this.state = SessionState.VICTORY;
-        return { type: 'VICTORY', score: this.score };
+        return { type: 'VICTORY', score: this.score, buff: this.activeBuff };
       }
       this.food = nextFood;
       return {
         type: 'FOOD_EATEN',
         score: this.score,
         pointsAdded: points,
-        food: this.food
+        food: this.food,
+        foodType: eatenFoodType,
+        buff: this.activeBuff
       };
     }
 
-    // 4. 普通移动
+    // 6. 普通移动
     this.snake.move(nextHead);
-    return { type: 'MOVED', head: nextHead };
+    return { type: 'MOVED', head: nextHead, buff: this.activeBuff };
   }
 }
 
@@ -502,7 +611,7 @@ class InMemoryStorageAdapter {
 // >>>>> File: js/infrastructure/storage/LocalStorageAdapter.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/storage/LocalStorageAdapter.js
- * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1 自动迁移与降级保护
+ * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2 自动迁移与降级保护
  */
 
 
@@ -510,9 +619,6 @@ class InMemoryStorageAdapter {
 
 
 class LocalStorageAdapter {
-  /**
-   * @param {Object} [storageBackend] 默认为全局 localStorage，可注入测试 mock
-   */
   constructor(storageBackend = null) {
     this._memoryFallback = new InMemoryStorageAdapter();
     this._isFallbackActive = false;
@@ -570,7 +676,7 @@ class LocalStorageAdapter {
   }
 
   /**
-   * 读取偏好设置，并执行 Schema 1.0 -> 1.1 自动无损升级
+   * 读取偏好设置，并执行 Schema 1.0 / 1.1 -> 1.2 自动无损升级
    * @returns {Object}
    */
   getPreferences() {
@@ -585,12 +691,23 @@ class LocalStorageAdapter {
       }
 
       let upgraded = false;
-      // 检查版本与 bgmEnabled 字段进行平滑升级
-      if (parsed.version !== SCHEMA_VERSION || typeof parsed.bgmEnabled === 'undefined') {
+
+      // 检查版本与字段完整性进行平滑升级
+      if (parsed.version !== SCHEMA_VERSION) {
         parsed.version = SCHEMA_VERSION;
-        if (typeof parsed.bgmEnabled === 'undefined') {
-          parsed.bgmEnabled = true;
-        }
+        upgraded = true;
+      }
+
+      // v1.1 增补 bgmEnabled
+      if (typeof parsed.bgmEnabled === 'undefined') {
+        parsed.bgmEnabled = true;
+        upgraded = true;
+      }
+
+      // v1.2 主题合法性与映射 (day / night / classic / neon / retro)
+      const validThemes = ['day', 'night', 'neon', 'classic', 'retro'];
+      if (!validThemes.includes(parsed.theme)) {
+        parsed.theme = 'day';
         upgraded = true;
       }
 
@@ -606,19 +723,11 @@ class LocalStorageAdapter {
     }
   }
 
-  /**
-   * 保存偏好设置
-   * @param {Object} prefs 
-   */
   savePreferences(prefs) {
     const safePrefs = Object.assign({}, DEFAULT_PREFERENCES, prefs, { version: SCHEMA_VERSION });
     this._safeSetRaw(STORAGE_KEYS.PREFERENCES, JSON.stringify(safePrefs));
   }
 
-  /**
-   * 读取历史最高分
-   * @returns {number}
-   */
   getHighScore() {
     const raw = this._safeGetRaw(STORAGE_KEYS.HIGHSCORE);
     if (!raw) return 0;
@@ -626,19 +735,11 @@ class LocalStorageAdapter {
     return isNaN(val) || val < 0 ? 0 : val;
   }
 
-  /**
-   * 保存历史最高分
-   * @param {number} score 
-   */
   saveHighScore(score) {
     const num = Math.max(0, Math.floor(Number(score) || 0));
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, String(num));
   }
 
-  /**
-   * 读取排行榜数据（Top 10）
-   * @returns {Array}
-   */
   getLeaderboard() {
     const raw = this._safeGetRaw(STORAGE_KEYS.LEADERBOARD);
     if (!raw) return [];
@@ -657,19 +758,12 @@ class LocalStorageAdapter {
     }
   }
 
-  /**
-   * 保存排行榜（最多 10 条）
-   * @param {Array} list 
-   */
   saveLeaderboard(list) {
     if (!Array.isArray(list)) list = [];
     const validTop10 = list.slice(0, 10);
     this._safeSetRaw(STORAGE_KEYS.LEADERBOARD, JSON.stringify(validTop10));
   }
 
-  /**
-   * 清空排行榜数据并重置最高分
-   */
   clearLeaderboard() {
     this._safeRemoveRaw(STORAGE_KEYS.LEADERBOARD);
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, '0');
@@ -888,7 +982,7 @@ class BgmSynthesizer {
 // >>>>> File: js/infrastructure/audio/WebAudioEngine.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/audio/WebAudioEngine.js
- * @description: Web Audio 统一音频引擎门面 (集成短促音效与 Lookahead 8-bit BGM)
+ * @description: Web Audio 统一音频门面 (v1.2: 增补特殊道具金苹果、加速果、减速果、修剪剪刀音效)
  */
 
 
@@ -900,9 +994,6 @@ class WebAudioEngine {
     this.bgm = null;
   }
 
-  /**
-   * 确保或激活 AudioContext
-   */
   initContext() {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
@@ -965,7 +1056,7 @@ class WebAudioEngine {
   }
 
   /**
-   * 进食音效：正弦波 600Hz 快速线性跃升至 880Hz（0.08 秒）
+   * 普通进食音效：正弦波 600Hz 快速线性跃升至 880Hz（0.08 秒）
    */
   playEatSound() {
     if (!this.soundEnabled) return;
@@ -989,6 +1080,119 @@ class WebAudioEngine {
 
       osc.start(now);
       osc.stop(now + 0.08);
+    } catch (e) {}
+  }
+
+  /**
+   * 金苹果吞食音效：高昂双音琶音 (方波 880Hz -> 1174Hz, 0.15s)
+   */
+  playGoldenEatSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1174.66, now + 0.07);
+
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /**
+   * 加速果吞食音效：向上推背滑音 (锯齿波 400Hz -> 820Hz, 0.12s)
+   */
+  playSpeedUpSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(400, now);
+      osc.frequency.exponentialRampToValueAtTime(820, now + 0.12);
+
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } catch (e) {}
+  }
+
+  /**
+   * 减速果吞食音效：向下柔和滑音 (正弦波 600Hz -> 300Hz, 0.15s)
+   */
+  playSlowDownSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.linearRampToValueAtTime(300, now + 0.15);
+
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /**
+   * 修剪剪刀果吞食音效：连续两次清脆咔哒声 (方波 520Hz, 0.08s)
+   */
+  playShrinkSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      [0, 0.04].forEach(offset => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(520, now + offset);
+
+        gain.gain.setValueAtTime(0.2, now + offset);
+        gain.gain.linearRampToValueAtTime(0.01, now + offset + 0.03);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.03);
+      });
     } catch (e) {}
   }
 
@@ -1294,20 +1498,34 @@ class ScreenShaker {
 // >>>>> File: js/presentation/CanvasRenderer.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/CanvasRenderer.js
- * @description: Canvas 网格高频渲染引擎 (v1.1: 蛇身流光渐变、灵动方向眼、食物脉冲呼吸与粒子系统)
+ * @description: Canvas 网格高频渲染引擎 (v1.2: 昼夜双主题、5类特殊道具食物专属材质图标与光晕)
  */
+
+
 const THEME_PALETTES = Object.freeze({
-  classic: {
-    bg: '#121212',
-    grid: 'rgba(76, 175, 80, 0.08)',
-    snakeHead: '#4CAF50',
-    snakeHeadGlow: 'rgba(76, 175, 80, 0.5)',
-    snakeBodyStart: '#4CAF50',
-    snakeBodyEnd: '#81C784',
+  day: {
+    bg: '#ffffff',
+    grid: 'rgba(0, 0, 0, 0.04)',
+    snakeHead: '#0052cc',
+    snakeHeadGlow: 'rgba(0, 82, 204, 0.4)',
+    snakeBodyStart: '#0052cc',
+    snakeBodyEnd: '#00b894',
     snakeEye: '#ffffff',
-    snakePupil: '#121212',
-    food: '#F44336',
-    foodGlow: 'rgba(244, 67, 54, 0.6)'
+    snakePupil: '#1a202c',
+    food: '#ff334b',
+    foodGlow: 'rgba(255, 51, 75, 0.4)'
+  },
+  night: {
+    bg: '#0a0b12',
+    grid: 'rgba(0, 243, 255, 0.07)',
+    snakeHead: '#00f3ff',
+    snakeHeadGlow: 'rgba(0, 243, 255, 0.85)',
+    snakeBodyStart: '#00f3ff',
+    snakeBodyEnd: '#b026ff',
+    snakeEye: '#ffffff',
+    snakePupil: '#0d0f18',
+    food: '#ff0055',
+    foodGlow: 'rgba(255, 0, 85, 0.85)'
   },
   neon: {
     bg: '#0a0b12',
@@ -1320,6 +1538,18 @@ const THEME_PALETTES = Object.freeze({
     snakePupil: '#0d0f18',
     food: '#ff0055',
     foodGlow: 'rgba(255, 0, 85, 0.85)'
+  },
+  classic: {
+    bg: '#121212',
+    grid: 'rgba(76, 175, 80, 0.08)',
+    snakeHead: '#4CAF50',
+    snakeHeadGlow: 'rgba(76, 175, 80, 0.5)',
+    snakeBodyStart: '#4CAF50',
+    snakeBodyEnd: '#81C784',
+    snakeEye: '#ffffff',
+    snakePupil: '#121212',
+    food: '#F44336',
+    foodGlow: 'rgba(244, 67, 54, 0.6)'
   },
   retro: {
     bg: '#8b956d',
@@ -1336,12 +1566,7 @@ const THEME_PALETTES = Object.freeze({
 });
 
 class CanvasRenderer {
-  /**
-   * @param {HTMLCanvasElement} canvas 
-   * @param {string} [theme='neon']
-   * @param {Object} [particleSystem=null]
-   */
-  constructor(canvas, theme = 'neon', particleSystem = null) {
+  constructor(canvas, theme = 'day', particleSystem = null) {
     this.canvas = canvas;
     this.ctx = canvas ? canvas.getContext('2d') : null;
     this.gridWidth = 20;
@@ -1361,23 +1586,18 @@ class CanvasRenderer {
     this.particles = particleSystem;
   }
 
-  /**
-   * 渲染当帧
-   * @param {Object} session - GameSession
-   * @param {number} [timestamp=0]
-   */
   render(session, timestamp = performance.now()) {
     if (!this.ctx || !session) return;
 
-    const palette = THEME_PALETTES[this.theme] || THEME_PALETTES.neon;
+    const palette = THEME_PALETTES[this.theme] || THEME_PALETTES.day;
     const width = this.canvas.width;
     const height = this.canvas.height;
 
-    // 1. 清空画布并绘制深空背景
+    // 1. 清空画布并绘制背景
     this.ctx.fillStyle = palette.bg;
     this.ctx.fillRect(0, 0, width, height);
 
-    // 2. 绘制微暗科技网格
+    // 2. 绘制微暗网格
     this.ctx.strokeStyle = palette.grid;
     this.ctx.lineWidth = 1;
     for (let x = 0; x <= width; x += this.cellSize) {
@@ -1393,9 +1613,9 @@ class CanvasRenderer {
       this.ctx.stroke();
     }
 
-    // 3. 绘制食物 (带有 1.5Hz 正弦呼吸脉冲光晕)
+    // 3. 绘制特殊食物与道具
     if (session.food) {
-      this._renderBreathingFood(session.food, palette, timestamp);
+      this._renderFoodItem(session.food, palette, timestamp);
     }
 
     // 4. 绘制蛇身 (渐变流光 + 灵动朝向眼)
@@ -1409,44 +1629,95 @@ class CanvasRenderer {
     }
   }
 
-  _renderBreathingFood(food, palette, now) {
+  _renderFoodItem(food, palette, now) {
     const px = food.x * this.cellSize;
     const py = food.y * this.cellSize;
     const baseRadius = this.cellSize / 2 - 3;
     const cx = px + this.cellSize / 2;
     const cy = py + this.cellSize / 2;
 
-    // 正弦波 1.5Hz 呼吸缩放 (周期约 666ms)
-    const pulse = Math.sin(now * 0.009); // [-1, 1]
-    const currentRadius = baseRadius + pulse * 1.5;
+    const type = food.type || FoodType.APPLE;
+
+    // 正弦波 1.5Hz 呼吸脉冲缩放
+    let pulseRate = 0.009;
+    // 若金苹果倒计时最后 20 ticks，脉冲加速频闪
+    if (food.isTemporary && food.ttl <= 20) {
+      pulseRate = 0.025;
+    }
+    const pulse = Math.sin(now * pulseRate);
+    const currentRadius = baseRadius + pulse * 1.6;
 
     this.ctx.save();
-    if (palette.foodGlow !== 'transparent') {
-      this.ctx.shadowColor = palette.foodGlow;
+
+    // 根据不同食物道具类型配置色彩与光效
+    let mainColor = palette.food;
+    let glowColor = palette.foodGlow;
+    let symbol = '';
+
+    switch (type) {
+      case FoodType.GOLDEN:
+        mainColor = '#ffd700';
+        glowColor = 'rgba(255, 215, 0, 0.85)';
+        symbol = '★';
+        break;
+      case FoodType.SPEED_UP:
+        mainColor = '#ff6600';
+        glowColor = 'rgba(255, 102, 0, 0.8)';
+        symbol = '⚡';
+        break;
+      case FoodType.SLOW_DOWN:
+        mainColor = '#00ccff';
+        glowColor = 'rgba(0, 204, 255, 0.8)';
+        symbol = '❄';
+        break;
+      case FoodType.SHRINK:
+        mainColor = '#00ff88';
+        glowColor = 'rgba(0, 255, 136, 0.8)';
+        symbol = '✂';
+        break;
+      case FoodType.APPLE:
+      default:
+        mainColor = palette.food;
+        glowColor = palette.foodGlow;
+        break;
+    }
+
+    if (glowColor !== 'transparent') {
+      this.ctx.shadowColor = glowColor;
       this.ctx.shadowBlur = 12 + pulse * 4;
     }
 
-    this.ctx.fillStyle = palette.food;
+    this.ctx.fillStyle = mainColor;
     this.ctx.beginPath();
     this.ctx.arc(cx, cy, Math.max(2, currentRadius), 0, Math.PI * 2);
     this.ctx.fill();
 
-    // 脉冲光圈外晕 (经典与霓虹主题有效)
-    if (this.theme === 'neon' || this.theme === 'classic') {
-      this.ctx.strokeStyle = palette.food;
-      this.ctx.lineWidth = 1;
-      this.ctx.globalAlpha = 0.35 + pulse * 0.2;
+    // 外晕扩散环
+    if (this.theme !== 'retro') {
+      this.ctx.strokeStyle = mainColor;
+      this.ctx.lineWidth = 1.2;
+      this.ctx.globalAlpha = 0.4 + pulse * 0.2;
       this.ctx.beginPath();
       this.ctx.arc(cx, cy, currentRadius + 3, 0, Math.PI * 2);
       this.ctx.stroke();
     }
 
-    // 高光小白点
-    this.ctx.globalAlpha = 0.6;
-    this.ctx.fillStyle = '#ffffff';
-    this.ctx.beginPath();
-    this.ctx.arc(cx - baseRadius * 0.3, cy - baseRadius * 0.3, baseRadius * 0.25, 0, Math.PI * 2);
-    this.ctx.fill();
+    // 绘制特殊道具内嵌符文 (★, ⚡, ❄, ✂)
+    if (symbol) {
+      this.ctx.globalAlpha = 1.0;
+      this.ctx.fillStyle = (type === FoodType.GOLDEN) ? '#332200' : '#ffffff';
+      this.ctx.font = 'bold 12px sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(symbol, cx, cy);
+    } else {
+      // 普通苹果高光点
+      this.ctx.globalAlpha = 0.6;
+      this.ctx.fillStyle = '#ffffff';
+      this.ctx.beginPath();
+      this.ctx.arc(cx - baseRadius * 0.3, cy - baseRadius * 0.3, baseRadius * 0.25, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
 
     this.ctx.restore();
   }
@@ -1456,18 +1727,18 @@ class CanvasRenderer {
     const head = snake.head;
     const total = segments.length;
 
-    // 绘制蛇身 (身体节点按索引线性插值双色渐变)
+    // 绘制蛇身 (双色线性插值流光渐变)
     for (let i = 1; i < total; i++) {
       const seg = segments[i];
       const px = seg.x * this.cellSize;
       const py = seg.y * this.cellSize;
       const pad = 1.5;
 
-      const t = (i - 1) / Math.max(1, total - 2); // 0.0 ~ 1.0
+      const t = (i - 1) / Math.max(1, total - 2);
       const bodyColor = this._interpolateColor(palette.snakeBodyStart, palette.snakeBodyEnd, t);
 
       this.ctx.save();
-      if (this.theme === 'neon') {
+      if (this.theme === 'neon' || this.theme === 'night') {
         this.ctx.shadowColor = bodyColor;
         this.ctx.shadowBlur = 6;
       }
@@ -1507,7 +1778,7 @@ class CanvasRenderer {
       this.ctx.fill();
       this.ctx.restore();
 
-      // 绘制灵动朝向双眼
+      // 绘制朝向双眼
       this._renderEyes(head, snake.currentDirection, palette);
     }
   }
@@ -1549,7 +1820,6 @@ class CanvasRenderer {
       pupilOffX = 1;
     }
 
-    // 眼白 (带微外发光)
     this.ctx.save();
     this.ctx.fillStyle = palette.snakeEye;
     this.ctx.beginPath();
@@ -1557,7 +1827,6 @@ class CanvasRenderer {
     this.ctx.arc(eye2X, eye2Y, eyeRadius, 0, Math.PI * 2);
     this.ctx.fill();
 
-    // 瞳孔
     this.ctx.fillStyle = palette.snakePupil;
     this.ctx.beginPath();
     this.ctx.arc(eye1X + pupilOffX, eye1Y + pupilOffY, pupilRadius, 0, Math.PI * 2);
@@ -1601,7 +1870,7 @@ class CanvasRenderer {
 // >>>>> File: js/presentation/UIManager.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制 (v1.1: BGM 开关按钮、独立音效切换、机甲弹窗挂载)
+ * @description: DOM 界面管理与控制 (v1.2: 增补昼夜模式快速切换按钮及图标联动)
  */
 class UIManager {
   constructor() {
@@ -1617,15 +1886,14 @@ class UIManager {
       btnPlayPause: document.getElementById('btn-play-pause'),
       btnRestart: document.getElementById('btn-restart'),
       btnMute: document.getElementById('btn-mute'),
-      btnBgm: document.getElementById('btn-bgm'), // v1.1 增补
+      btnBgm: document.getElementById('btn-bgm'),
+      btnThemeToggle: document.getElementById('btn-theme-toggle'), // v1.2 增补昼夜切换
       btnLeaderboard: document.getElementById('btn-leaderboard'),
       btnSettings: document.getElementById('btn-settings'),
 
-      // 遮罩提示
       readyOverlay: document.getElementById('ready-overlay'),
       pauseOverlay: document.getElementById('pause-overlay'),
 
-      // 结算弹窗
       gameOverModal: document.getElementById('gameover-modal'),
       modalTitle: document.getElementById('modal-title'),
       modalFinalScore: document.getElementById('modal-final-score'),
@@ -1634,21 +1902,18 @@ class UIManager {
       btnSubmitRank: document.getElementById('btn-submit-rank'),
       btnPlayAgain: document.getElementById('btn-play-again'),
 
-      // 排行榜弹窗
       leaderboardModal: document.getElementById('leaderboard-modal'),
       leaderboardList: document.getElementById('leaderboard-list'),
       btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
       btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
 
-      // 设置弹窗
       settingsModal: document.getElementById('settings-modal'),
       selectTheme: document.getElementById('select-theme'),
       selectDifficulty: document.getElementById('select-difficulty'),
       toggleSound: document.getElementById('toggle-sound'),
-      toggleBgm: document.getElementById('toggle-bgm'), // v1.1 增补
+      toggleBgm: document.getElementById('toggle-bgm'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
 
-      // 移动端控制器
       mobileControls: document.getElementById('mobile-controls')
     };
   }
@@ -1656,7 +1921,6 @@ class UIManager {
   updateScoreboard(currentScore, highScore) {
     if (this.dom.scoreValue) {
       this.dom.scoreValue.textContent = String(currentScore);
-      // 微弹跳动画类触发
       this.dom.scoreValue.classList.remove('score-bump');
       void this.dom.scoreValue.offsetWidth;
       this.dom.scoreValue.classList.add('score-bump');
@@ -1692,7 +1956,7 @@ class UIManager {
     if (!this.dom.gameOverModal) return;
 
     if (this.dom.modalTitle) {
-      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 核心解体 (Game Over)';
+      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 游戏结束 (Game Over)';
     }
     if (this.dom.modalFinalScore) {
       this.dom.modalFinalScore.textContent = String(score);
@@ -1791,6 +2055,14 @@ class UIManager {
     if (this.dom.btnBgm) {
       this.dom.btnBgm.textContent = bgmEnabled ? '🎵' : '🔇';
       this.dom.btnBgm.setAttribute('aria-label', bgmEnabled ? '点击静音背景音乐 (M)' : '点击开启背景音乐 (M)');
+    }
+  }
+
+  updateThemeButton(currentTheme) {
+    if (this.dom.btnThemeToggle) {
+      const isDay = currentTheme === 'day';
+      this.dom.btnThemeToggle.textContent = isDay ? '☀️' : '🌙';
+      this.dom.btnThemeToggle.setAttribute('aria-label', isDay ? '当前为白天模式，点击切换黑夜 (T)' : '当前为黑夜模式，点击切换白天 (T)');
     }
   }
 }
@@ -1903,12 +2175,9 @@ class ScoreboardService {
 // >>>>> File: js/application/PreferenceService.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/PreferenceService.js
- * @description: 用户偏好用例服务 (支持 v1.1 BGM 控制)
+ * @description: 用户偏好用例服务 (v1.2 支持昼夜主题扩展与快速切换)
  */
 class PreferenceService {
-  /**
-   * @param {Object} storageAdapter
-   */
   constructor(storageAdapter) {
     this._storage = storageAdapter;
     this._preferences = this._storage.getPreferences();
@@ -1919,7 +2188,7 @@ class PreferenceService {
   }
 
   get theme() {
-    return this._preferences.theme || 'neon';
+    return this._preferences.theme || 'day';
   }
 
   get difficulty() {
@@ -1939,11 +2208,18 @@ class PreferenceService {
   }
 
   setTheme(themeName) {
-    const valid = ['classic', 'neon', 'retro'];
+    const valid = ['day', 'night', 'neon', 'classic', 'retro'];
     if (valid.includes(themeName)) {
       this._preferences.theme = themeName;
       this._storage.savePreferences(this._preferences);
     }
+  }
+
+  toggleDayNight() {
+    // 若当前为 day 则切 night；否则一律切 day
+    const nextTheme = this.theme === 'day' ? 'night' : 'day';
+    this.setTheme(nextTheme);
+    return nextTheme;
   }
 
   setDifficulty(difficulty) {
@@ -1975,7 +2251,7 @@ class PreferenceService {
 // >>>>> File: js/application/GameCoordinator.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/GameCoordinator.js
- * @description: 游戏主协调器与循环驱动引擎 (v1.1: 深度集成 Lookahead BGM、粒子爆发与屏幕微震)
+ * @description: 游戏主协调器与循环驱动引擎 (v1.2: 支持道具速度 Buff 动态时钟调节、特殊食物音画联动)
  */
 
 
@@ -2014,16 +2290,6 @@ class InputBuffer {
 }
 
 class GameCoordinator {
-  /**
-   * @param {Object} options
-   * @param {Object} options.canvasRenderer
-   * @param {Object} options.audioEngine
-   * @param {Object} options.scoreboardService
-   * @param {Object} options.preferenceService
-   * @param {Object} options.uiManager
-   * @param {Object} [options.particleSystem=null]
-   * @param {Object} [options.screenShaker=null]
-   */
   constructor({ canvasRenderer, audioEngine, scoreboardService, preferenceService, uiManager, particleSystem = null, screenShaker = null }) {
     this.renderer = canvasRenderer;
     this.audio = audioEngine;
@@ -2039,13 +2305,30 @@ class GameCoordinator {
     this.rafId = null;
     this.lastTime = 0;
     this.accumulator = 0;
-    this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
+    this.baseTickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
 
     this._loop = this._loop.bind(this);
   }
 
   get state() {
     return this.session ? this.session.state : SessionState.READY;
+  }
+
+  /**
+   * 动态计算当前 Tick 物理间隔 (考虑加速/减速道具 Buff 影响)
+   */
+  get currentTickInterval() {
+    let interval = this.baseTickInterval;
+    if (this.session && this.session.activeBuff) {
+      if (this.session.activeBuff.type === FoodType.SPEED_UP) {
+        // 加速 35%: 步长减为 65%
+        interval = Math.round(interval * 0.65);
+      } else if (this.session.activeBuff.type === FoodType.SLOW_DOWN) {
+        // 减速 35%: 步长增为 135%
+        interval = Math.round(interval * 1.35);
+      }
+    }
+    return Math.max(30, interval);
   }
 
   init() {
@@ -2056,7 +2339,7 @@ class GameCoordinator {
       collisionDetector,
       foodSpawner
     });
-    this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
+    this.baseTickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
     this.inputBuffer.clear();
     if (this.particles) {
       this.particles.clear();
@@ -2079,7 +2362,7 @@ class GameCoordinator {
       this.session.start();
       this.inputBuffer.clear();
       this.audio.playClickSound();
-      this.audio.startBgm(); // 启动 128 BPM 律动
+      this.audio.startBgm();
 
       this.lastTime = performance.now();
       this.accumulator = 0;
@@ -2095,7 +2378,7 @@ class GameCoordinator {
       this.session.pause();
       this._stopLoop();
       this.audio.playClickSound();
-      this.audio.pauseBgm(); // 低通滤波沉闷定格
+      this.audio.pauseBgm();
       if (this.ui) {
         this.ui.onGameStateChange(this.session.state);
       }
@@ -2106,7 +2389,7 @@ class GameCoordinator {
     if (this.session && this.session.state === SessionState.PAUSED) {
       this.session.resume();
       this.audio.playClickSound();
-      this.audio.resumeBgm(); // 恢复清亮高频
+      this.audio.resumeBgm();
       this.lastTime = performance.now();
       this.accumulator = 0;
       this._startLoop();
@@ -2132,6 +2415,24 @@ class GameCoordinator {
         this.ui.dom.toggleBgm.checked = nextState;
       }
     }
+  }
+
+  toggleTheme() {
+    const nextTheme = this.preferences.toggleDayNight();
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    if (this.renderer) {
+      this.renderer.setTheme(nextTheme);
+      if (this.session) {
+        this.renderer.render(this.session);
+      }
+    }
+    if (this.ui) {
+      this.ui.updateThemeButton(nextTheme);
+      if (this.ui.dom.selectTheme) {
+        this.ui.dom.selectTheme.value = nextTheme;
+      }
+    }
+    return nextTheme;
   }
 
   queueDirection(direction) {
@@ -2166,7 +2467,9 @@ class GameCoordinator {
     this.accumulator += delta;
 
     let steps = 0;
-    while (this.accumulator >= this.tickInterval && steps < 5) {
+    const interval = this.currentTickInterval;
+
+    while (this.accumulator >= interval && steps < 5) {
       const nextDir = this.inputBuffer.pop();
       if (nextDir) {
         this.session.changeDirection(nextDir);
@@ -2179,20 +2482,18 @@ class GameCoordinator {
         break;
       }
 
-      this.accumulator -= this.tickInterval;
+      this.accumulator -= interval;
       steps++;
     }
 
-    if (this.accumulator >= this.tickInterval) {
+    if (this.accumulator >= interval) {
       this.accumulator = 0;
     }
 
-    // 粒子步进更新
     if (this.particles) {
       this.particles.update();
     }
 
-    // 渲染当帧
     if (this.renderer) {
       this.renderer.render(this.session, now);
     }
@@ -2206,31 +2507,56 @@ class GameCoordinator {
 
   _handleStepResult(result) {
     if (result.type === 'FOOD_EATEN') {
-      this.audio.playEatSound();
+      const foodType = result.foodType || FoodType.APPLE;
+
+      // 1. 播放各道具专属音效
+      switch (foodType) {
+        case FoodType.GOLDEN:
+          this.audio.playGoldenEatSound();
+          break;
+        case FoodType.SPEED_UP:
+          this.audio.playSpeedUpSound();
+          break;
+        case FoodType.SLOW_DOWN:
+          this.audio.playSlowDownSound();
+          break;
+        case FoodType.SHRINK:
+          this.audio.playShrinkSound();
+          break;
+        case FoodType.APPLE:
+        default:
+          this.audio.playEatSound();
+          break;
+      }
+
       const currentScore = this.session.score;
       const displayHighScore = Math.max(currentScore, this.scoreboard.highScore);
       if (this.ui) {
         this.ui.updateScoreboard(currentScore, displayHighScore);
       }
 
-      // 触发进食爆破微粒子 (20 颗)
-      if (this.particles && this.session.food) {
+      // 2. 触发道具色彩粒子爆发
+      if (this.particles && this.session.snake) {
         const cellSize = 30;
         const px = this.session.snake.head.x * cellSize + cellSize / 2;
         const py = this.session.snake.head.y * cellSize + cellSize / 2;
-        const color = this.preferences.theme === 'neon' ? '#ff0055' : '#F44336';
-        this.particles.spawnEatBurst(px, py, color);
+
+        let particleColor = '#ff334b';
+        if (foodType === FoodType.GOLDEN) particleColor = '#ffd700';
+        else if (foodType === FoodType.SPEED_UP) particleColor = '#ff6600';
+        else if (foodType === FoodType.SLOW_DOWN) particleColor = '#00ccff';
+        else if (foodType === FoodType.SHRINK) particleColor = '#00ff88';
+
+        this.particles.spawnEatBurst(px, py, particleColor);
       }
     } else if (result.type === 'COLLISION') {
       this.audio.playGameOverSound();
-      this.audio.triggerBgmGameOver(); // BGM 降调下坠
+      this.audio.triggerBgmGameOver();
 
-      // 触发屏幕微震 (±3px 150ms)
       if (this.shaker) {
         this.shaker.shake(150, 3);
       }
 
-      // 触发蛇身逐节解体连锁光爆
       if (this.particles && this.session.snake) {
         const cellSize = 30;
         const coords = this.session.snake.segments.map(s => ({
@@ -2270,14 +2596,11 @@ class GameCoordinator {
 // >>>>> File: js/presentation/KeyboardHandler.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/KeyboardHandler.js
- * @description: 键盘按键捕获与交互处理器 (v1.1: 增补 M 键快捷切换 BGM)
+ * @description: 键盘按键捕获与交互处理器 (v1.2: 增补 T 键昼夜主题快捷切换)
  */
 
 
 class KeyboardHandler {
-  /**
-   * @param {Object} coordinator - GameCoordinator
-   */
   constructor(coordinator) {
     this.coordinator = coordinator;
     this._onKeyDown = this._onKeyDown.bind(this);
@@ -2368,12 +2691,19 @@ class KeyboardHandler {
         this.coordinator.restart();
         break;
 
-      // v1.1 增补：M 键快捷切换 BGM 静音
       case 'KeyM':
       case 'm':
       case 'M':
         e.preventDefault();
         this.coordinator.toggleBgm();
+        break;
+
+      // v1.2 增补：T 键快速切换昼夜主题
+      case 'KeyT':
+      case 't':
+      case 'T':
+        e.preventDefault();
+        this.coordinator.toggleTheme();
         break;
 
       default:
@@ -2497,7 +2827,7 @@ class TouchHandler {
 // >>>>> File: js/main.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/main.js
- * @description: 贪吃蛇 v1.1 单机网页版顶层启动入口与依赖装配 (Bootstrap)
+ * @description: 贪吃蛇 v1.2 单机网页版顶层启动入口与依赖装配 (Bootstrap)
  */
 
 
@@ -2536,6 +2866,7 @@ document.addEventListener('DOMContentLoaded', () => {
   uiManager.initElements();
   uiManager.updateMuteButton(preferenceService.soundEnabled);
   uiManager.updateBgmButton(preferenceService.bgmEnabled);
+  uiManager.updateThemeButton(preferenceService.theme);
 
   // 4. 总协调器装配
   const coordinator = new GameCoordinator({
@@ -2556,7 +2887,6 @@ document.addEventListener('DOMContentLoaded', () => {
   touchHandler.bind();
 
   // 6. UI 事件绑定
-  // 点击/按键首次激活 Web Audio 上下文
   const activateAudio = () => {
     audioEngine.initContext();
     window.removeEventListener('click', activateAudio);
@@ -2567,7 +2897,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('keydown', activateAudio);
   window.addEventListener('touchstart', activateAudio);
 
-  // 控制按钮
   if (uiManager.dom.btnPlayPause) {
     uiManager.dom.btnPlayPause.addEventListener('click', () => {
       audioEngine.initContext();
@@ -2590,7 +2919,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 音效静音按钮
   if (uiManager.dom.btnMute) {
     uiManager.dom.btnMute.addEventListener('click', () => {
       const nextState = !preferenceService.soundEnabled;
@@ -2603,14 +2931,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // v1.1 增补：BGM 静音按钮
   if (uiManager.dom.btnBgm) {
     uiManager.dom.btnBgm.addEventListener('click', () => {
       coordinator.toggleBgm();
     });
   }
 
-  // 排行榜展示
+  // v1.2 增补：昼夜主题切换按钮点击
+  if (uiManager.dom.btnThemeToggle) {
+    uiManager.dom.btnThemeToggle.addEventListener('click', () => {
+      audioEngine.playClickSound();
+      coordinator.toggleTheme();
+    });
+  }
+
   if (uiManager.dom.btnLeaderboard) {
     uiManager.dom.btnLeaderboard.addEventListener('click', () => {
       audioEngine.playClickSound();
@@ -2634,7 +2968,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 提交新记录
   if (uiManager.dom.btnSubmitRank) {
     uiManager.dom.btnSubmitRank.addEventListener('click', () => {
       const name = (uiManager.dom.playerNameInput.value || '').trim();
@@ -2657,7 +2990,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 设置菜单
   if (uiManager.dom.btnSettings) {
     uiManager.dom.btnSettings.addEventListener('click', () => {
       audioEngine.playClickSound();
@@ -2689,6 +3021,7 @@ document.addEventListener('DOMContentLoaded', () => {
       preferenceService.setTheme(newTheme);
       document.documentElement.setAttribute('data-theme', newTheme);
       canvasRenderer.setTheme(newTheme);
+      uiManager.updateThemeButton(newTheme);
       if (coordinator.session) {
         canvasRenderer.render(coordinator.session);
       }
@@ -2723,7 +3056,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 页面失焦自动暂停
   window.addEventListener('blur', () => {
     if (coordinator.state === 'PLAYING') {
       coordinator.pause();

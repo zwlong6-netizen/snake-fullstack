@@ -618,3 +618,109 @@
   version: "v1.1.0"
   status: Done
   note: 贪吃蛇单机网页版 v1.1 正式发布交付，全流程各阶段 S1~S6、G1~G4 完美闭环。
+
+- id: evt-20261127-056
+  timestamp: 2026-11-27T22:58:50+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: Release
+  to-stage: S1-S2-Minor
+  payload:
+    mode: "minor"
+    iteration: "v1.2"
+    features: ["day-night-theme", "special-food-mechanics"]
+  note: 启动 v1.2 迭代，老板明确裁定执行 🟢 轻量迭代档 (Minor)。
+
+- id: evt-20261127-057
+  timestamp: 2026-11-27T22:59:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 方案架构师（周瑜）
+  task-doc: docs/tasks/task-S1S2-snake-v1.2-minor-design.md
+  task-id: "TASK-20261127-019"
+  note: 派发 v1.2 轻量需求设计一体化任务给方案架构师（周瑜）。
+
+- id: evt-20261127-058
+  timestamp: 2026-11-27T23:01:00+08:00
+  type: task-handback
+  actor: 方案架构师（周瑜）
+  from: 方案架构师（周瑜）
+  artifact: docs/design/snake-web-v1.2-minor-spec.md
+  task-id: "TASK-20261127-019"
+  note: S1/S2 轻量一体化需求设计说明书交付完成。
+
+- id: evt-20261127-059
+  timestamp: 2026-11-27T23:01:10+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S1-S2-Minor
+  to-stage: S3-Minor
+  payload:
+    spec-doc: docs/design/snake-web-v1.2-minor-spec.md
+    mode: "minor"
+    iteration: "v1.2"
+  note: 绿色轻量通道直通 S3 开发阶段（免冗余门禁）。
+
+- id: evt-20261127-060
+  timestamp: 2026-11-27T23:01:15+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-snake-v1.2-minor-implementation.md
+  task-id: "TASK-20261127-020"
+  note: 派发 v1.2 昼夜双主题与特殊道具玩法开发与单测任务给开发工程师（关羽）。
+
+- id: evt-20261127-061
+  timestamp: 2026-11-27T23:05:00+08:00
+  type: task-handback
+  actor: 开发工程师（关羽）
+  from: 开发工程师（关羽）
+  artifact: js/**, css/**, snake-standalone.html, docs/testing/snake-v1.2-unit-test-report.md
+  task-id: "TASK-20261127-020"
+  note: S3/S4 编码开发与单测交付完成，自动化测试断言扩充至 126 项且 100% 全部通过，单文件版已重新打包完毕。
+
+- id: evt-20261127-062
+  timestamp: 2026-11-27T23:14:00+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S3-Minor
+  to-stage: S6-Minor
+  payload:
+    unit-report: docs/testing/snake-v1.2-unit-test-report.md
+    mode: "minor"
+    iteration: "v1.2"
+  note: 绿色通道直通 S6 轻量测试验收阶段。
+
+- id: evt-20261127-063
+  timestamp: 2026-11-27T23:14:10+08:00
+  type: task-dispatch
+  actor: pm
+  to: 测试工程师（赵云）
+  task-doc: docs/tasks/task-S6-snake-v1.2-minor-testing.md
+  task-id: "TASK-20261127-021"
+  note: 派发 v1.2 昼夜双主题与特殊道具玩法系统测试与验收任务给测试工程师（赵云）。
+
+- id: evt-20261127-064
+  timestamp: 2026-11-27T23:16:00+08:00
+  type: task-handback
+  actor: 测试工程师（赵云）
+  from: 测试工程师（赵云）
+  artifact: docs/testing/snake-web-v1.2-test-summary.md
+  task-id: "TASK-20261127-021"
+  note: S6 轻量测试验收完成，测试结论为 Pass（126/126 单测全部通过，昼夜主题与 5 种特殊食物端到端验收全部合格，Blocker=0, Major=0）。
+
+- id: evt-20261127-065
+  timestamp: 2026-11-27T23:16:45+08:00
+  type: sign-off
+  actor: pm
+  artifact: docs/testing/snake-web-v1.2-test-summary.md
+  decision: approved
+  note: 项目经理（刘备）完成 v1.2 轻量迭代验收双签确认，批准发布上线。
+
+- id: evt-20261127-066
+  timestamp: 2026-11-27T23:16:50+08:00
+  type: release
+  actor: pm
+  version: "v1.2.0"
+  status: Done
+  note: 贪吃蛇网站 v1.2（昼夜双主题与特殊道具玩法）正式交付发布。

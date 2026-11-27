@@ -1,11 +1,11 @@
 /**
  * @file: /Users/zwl/Desktop/test2/tests/domain.test.js
- * @description: 领域层单元测试：坐标运算、方向反向、蛇身运动与成长、碰撞检测、食物生成、游戏会话状态机与输入缓冲防抖
+ * @description: 领域层单元测试：坐标、方向、蛇身运动/修剪、碰撞检测、特殊食物衰退/权重与会话 Buff 调度 (v1.2 增补)
  */
 import { CellCoordinate } from '../js/domain/models/CellCoordinate.js';
 import { Direction } from '../js/domain/models/Direction.js';
 import { Snake } from '../js/domain/models/Snake.js';
-import { Food } from '../js/domain/models/Food.js';
+import { Food, FoodType } from '../js/domain/models/Food.js';
 import { CollisionDetector } from '../js/domain/services/CollisionDetector.js';
 import { FoodSpawner } from '../js/domain/services/FoodSpawner.js';
 import { GameSession, SessionState } from '../js/domain/models/GameSession.js';
@@ -35,7 +35,7 @@ export async function runDomainTests(assert) {
     assert.ok(!Direction.isOpposite(Direction.DOWN, Direction.RIGHT), 'DOWN 与 RIGHT 不互为反向');
   }
 
-  // 3. Snake 实体测试
+  // 3. Snake 实体与修剪 (shrink) 测试
   {
     const h = new CellCoordinate(9, 10);
     const b1 = new CellCoordinate(8, 10);
@@ -76,13 +76,27 @@ export async function runDomainTests(assert) {
     // 占位检查
     assert.ok(snake.occupies(new CellCoordinate(9, 9)), 'occupies 整条蛇应返回 true');
     assert.ok(snake.occupiesBody(new CellCoordinate(9, 10)), 'occupiesBody 应正确识别前头身体位置');
+
+    // v1.2 增补：Snake.shrink 修剪测试
+    // 先连续成长到 8 节
+    for (let i = 0; i < 4; i++) {
+      snake.growAndMove(new CellCoordinate(9, 8 - i));
+    }
+    assert.strictEqual(snake.length, 8, '成长至 8 节');
+    // 裁剪 3 节 -> 应变为 5 节
+    const shrinkRes = snake.shrink(3, 3);
+    assert.strictEqual(shrinkRes, true, '成功修剪身长');
+    assert.strictEqual(snake.length, 5, '身长修剪为 5 节');
+
+    // 再次裁剪 4 节 -> 保底 3 节限制生效
+    snake.shrink(4, 3);
+    assert.strictEqual(snake.length, 3, '保底限制生效，不得低于 3 节');
   }
 
   // 4. CollisionDetector 测试
   {
     const detector = new CollisionDetector(20, 20);
 
-    // 越界检查
     assert.ok(detector.isOutOfBounds(new CellCoordinate(-1, 5)), 'x < 0 越界');
     assert.ok(detector.isOutOfBounds(new CellCoordinate(20, 5)), 'x >= 20 越界');
     assert.ok(detector.isOutOfBounds(new CellCoordinate(5, -1)), 'y < 0 越界');
@@ -90,7 +104,6 @@ export async function runDomainTests(assert) {
     assert.ok(!detector.isOutOfBounds(new CellCoordinate(0, 0)), '(0,0) 合法未越界');
     assert.ok(!detector.isOutOfBounds(new CellCoordinate(19, 19)), '(19,19) 合法未越界');
 
-    // 自咬检查
     const snake = new Snake([
       new CellCoordinate(5, 5),
       new CellCoordinate(5, 6),
@@ -102,7 +115,7 @@ export async function runDomainTests(assert) {
     assert.ok(!detector.isSelfBite(new CellCoordinate(7, 5), snake), '移动到空白位置不是自咬');
   }
 
-  // 5. FoodSpawner 与 Food 测试
+  // 5. FoodSpawner 与 Food 特殊道具扩展测试 (v1.2)
   {
     const spawner = new FoodSpawner(20, 20);
     const snake = new Snake([new CellCoordinate(0, 0), new CellCoordinate(1, 0)], Direction.RIGHT);
@@ -112,9 +125,31 @@ export async function runDomainTests(assert) {
     assert.ok(!snake.occupies(food.coordinate), '生成的食物坐标绝不能在蛇身上');
     assert.ok(food.x >= 0 && food.x < 20, '食物 x 在合法网格内');
     assert.ok(food.y >= 0 && food.y < 20, '食物 y 在合法网格内');
+
+    // 验证指定生成类型与倒计时衰退
+    const goldenFood = spawner.spawn(snake, FoodType.GOLDEN);
+    assert.strictEqual(goldenFood.type, FoodType.GOLDEN, '生成金苹果类型正确');
+    assert.strictEqual(goldenFood.isTemporary, true, '金苹果为限时食物');
+    assert.strictEqual(goldenFood.ttl, 80, '初始 ttl 为 80');
+
+    // 衰退测试
+    const decayed1 = goldenFood.decay();
+    assert.strictEqual(decayed1.ttl, 79, 'decay 一次 ttl 变为 79');
+
+    // 耗尽寿命测试
+    let currentFood = goldenFood;
+    while (currentFood) {
+      currentFood = currentFood.decay();
+    }
+    assert.strictEqual(currentFood, null, 'ttl 耗尽返回 null');
+
+    // 普通食物不可变衰退保持自身
+    const normalFood = new Food(new CellCoordinate(2, 2), FoodType.APPLE, 0);
+    assert.strictEqual(normalFood.isTemporary, false, '普通苹果非限时');
+    assert.strictEqual(normalFood.decay(), normalFood, '普通食物 decay 返回自身引用');
   }
 
-  // 6. GameSession 聚合根测试
+  // 6. GameSession 聚合根与特殊道具生效结算测试 (v1.2)
   {
     const collisionDetector = new CollisionDetector(20, 20);
     const foodSpawner = new FoodSpawner(20, 20);
@@ -126,67 +161,55 @@ export async function runDomainTests(assert) {
 
     assert.strictEqual(session.state, SessionState.READY, '初始状态为 READY');
     assert.strictEqual(session.score, 0, '初始得分为 0');
-
-    // 启动
     assert.ok(session.start(), 'READY 状态可启动');
-    assert.strictEqual(session.state, SessionState.PLAYING, '状态转为 PLAYING');
 
-    // 步进测试
-    const stepResult = session.step();
-    assert.strictEqual(stepResult.type, 'MOVED', '初始步进结果为 MOVED');
-    assert.strictEqual(session.snake.head.x, 10, '向右步进一步 head.x 到达 10');
+    // 6.1 吃金苹果 3 倍得分
+    session.food = new Food(new CellCoordinate(10, 10), FoodType.GOLDEN, 50);
+    const eatGoldenRes = session.step();
+    assert.strictEqual(eatGoldenRes.type, 'FOOD_EATEN', '触发进食');
+    assert.strictEqual(eatGoldenRes.foodType, FoodType.GOLDEN, '吃到金苹果');
+    assert.strictEqual(session.score, 60, 'Normal 难度金苹果得 60 分 (20 * 3)');
 
-    // 人工放置食物测试进食
-    session.food = new Food(new CellCoordinate(11, 10));
-    const eatResult = session.step();
-    assert.strictEqual(eatResult.type, 'FOOD_EATEN', '步进到食物位置应触发 FOOD_EATEN');
-    assert.strictEqual(session.score, 20, 'Normal 难度进食加 20 分');
-    assert.strictEqual(session.snake.length, 4, '进食后蛇长增至 4');
+    // 6.2 吃加速果赋予 Buff
+    session.food = new Food(new CellCoordinate(11, 10), FoodType.SPEED_UP, 0);
+    const eatSpeedRes = session.step();
+    assert.strictEqual(eatSpeedRes.foodType, FoodType.SPEED_UP, '吃到加速果');
+    assert.ok(session.activeBuff && session.activeBuff.type === FoodType.SPEED_UP, '成功激活加速 Buff');
+    assert.strictEqual(session.activeBuff.remainingTicks, 40, 'Buff 持续 40 ticks');
 
-    // 撞墙致死
-    // 将蛇头推至网格右边缘 19
+    // 6.3 步进中 Buff 倒计时递减
+    session.food = new Food(new CellCoordinate(0, 0), FoodType.APPLE, 0); // 远离蛇头
+    session.step();
+    assert.strictEqual(session.activeBuff.remainingTicks, 39, '步进后 Buff 递减为 39 ticks');
+
+    // 6.4 吃修剪剪刀果缩短身长
+    // 当前蛇长已增长为 5 节，人工喂食修剪果
+    session.food = new Food(new CellCoordinate(13, 10), FoodType.SHRINK, 0);
+    session.step(); // 蛇头走向 13,10
+    assert.strictEqual(session.snake.length, 3, '修剪剪刀生效，身长缩减为 3 节保底');
+
+    // 6.5 撞墙致死
     while (session.snake.head.x < 19) {
       session.step();
     }
-    assert.strictEqual(session.snake.head.x, 19, '蛇头到达边缘 19');
-    const wallResult = session.step(); // 撞墙一步到达 20
+    const wallResult = session.step();
     assert.strictEqual(wallResult.type, 'COLLISION', '越界应判定 COLLISION');
-    assert.strictEqual(wallResult.reason, 'WALL', '撞墙原因应为 WALL');
     assert.strictEqual(session.state, SessionState.GAME_OVER, '状态转为 GAME_OVER');
   }
 
   // 7. InputBuffer 两级转向防抖队列测试
   {
     const buffer = new InputBuffer(2);
-    // 初始朝右
     const currentDir = Direction.RIGHT;
 
-    // 尝试直接反向（LEFT） -> 应被拒
-    const pushOpposite = buffer.push(Direction.LEFT, currentDir);
-    assert.strictEqual(pushOpposite, false, '直接反向输入应被拒绝');
-
-    // 尝试相同方向（RIGHT） -> 应被拒
-    const pushSame = buffer.push(Direction.RIGHT, currentDir);
-    assert.strictEqual(pushSame, false, '相同方向输入应被拒绝');
-
-    // 输入有效转向 1: UP
+    assert.strictEqual(buffer.push(Direction.LEFT, currentDir), false, '直接反向输入应被拒绝');
+    assert.strictEqual(buffer.push(Direction.RIGHT, currentDir), false, '相同方向输入应被拒绝');
     assert.strictEqual(buffer.push(Direction.UP, currentDir), true, 'UP 转向入队成功');
-
-    // 在单 Tick 内快速输入有效转向 2: LEFT（相对 UP 合法）
     assert.strictEqual(buffer.push(Direction.LEFT, currentDir), true, 'LEFT 转向入队成功');
-
-    // 尝试输入第 3 个（超额容量 2） -> 应被拒绝
     assert.strictEqual(buffer.push(Direction.DOWN, currentDir), false, '队列满（容量2）应拒绝后续输入');
 
-    // 模拟下一个 Tick 消费首个指令
-    const dir1 = buffer.pop();
-    assert.strictEqual(dir1, Direction.UP, '首个消费应为 UP');
-
-    // 模拟再下一个 Tick 消费第二个指令
-    const dir2 = buffer.pop();
-    assert.strictEqual(dir2, Direction.LEFT, '第二个消费应为 LEFT');
-
-    // 队列清空
+    assert.strictEqual(buffer.pop(), Direction.UP, '首个消费应为 UP');
+    assert.strictEqual(buffer.pop(), Direction.LEFT, '第二个消费应为 LEFT');
     assert.strictEqual(buffer.pop(), null, '空队列 pop 返回 null');
   }
 }

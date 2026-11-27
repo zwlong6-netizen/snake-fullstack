@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/main.js
- * @description: 贪吃蛇 v1.1 单机网页版顶层启动入口与依赖装配 (Bootstrap)
+ * @description: 贪吃蛇 v1.2 单机网页版顶层启动入口与依赖装配 (Bootstrap)
  */
 import { LocalStorageAdapter } from './infrastructure/storage/LocalStorageAdapter.js';
 import { WebAudioEngine } from './infrastructure/audio/WebAudioEngine.js';
@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   uiManager.initElements();
   uiManager.updateMuteButton(preferenceService.soundEnabled);
   uiManager.updateBgmButton(preferenceService.bgmEnabled);
+  uiManager.updateThemeButton(preferenceService.theme);
 
   // 4. 总协调器装配
   const coordinator = new GameCoordinator({
@@ -59,7 +60,6 @@ document.addEventListener('DOMContentLoaded', () => {
   touchHandler.bind();
 
   // 6. UI 事件绑定
-  // 点击/按键首次激活 Web Audio 上下文
   const activateAudio = () => {
     audioEngine.initContext();
     window.removeEventListener('click', activateAudio);
@@ -70,7 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('keydown', activateAudio);
   window.addEventListener('touchstart', activateAudio);
 
-  // 控制按钮
   if (uiManager.dom.btnPlayPause) {
     uiManager.dom.btnPlayPause.addEventListener('click', () => {
       audioEngine.initContext();
@@ -93,7 +92,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 音效静音按钮
   if (uiManager.dom.btnMute) {
     uiManager.dom.btnMute.addEventListener('click', () => {
       const nextState = !preferenceService.soundEnabled;
@@ -106,14 +104,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // v1.1 增补：BGM 静音按钮
   if (uiManager.dom.btnBgm) {
     uiManager.dom.btnBgm.addEventListener('click', () => {
       coordinator.toggleBgm();
     });
   }
 
-  // 排行榜展示
+  // v1.2 增补：昼夜主题切换按钮点击
+  if (uiManager.dom.btnThemeToggle) {
+    uiManager.dom.btnThemeToggle.addEventListener('click', () => {
+      audioEngine.playClickSound();
+      coordinator.toggleTheme();
+    });
+  }
+
   if (uiManager.dom.btnLeaderboard) {
     uiManager.dom.btnLeaderboard.addEventListener('click', () => {
       audioEngine.playClickSound();
@@ -137,7 +141,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 提交新记录
   if (uiManager.dom.btnSubmitRank) {
     uiManager.dom.btnSubmitRank.addEventListener('click', () => {
       const name = (uiManager.dom.playerNameInput.value || '').trim();
@@ -160,7 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 设置菜单
   if (uiManager.dom.btnSettings) {
     uiManager.dom.btnSettings.addEventListener('click', () => {
       audioEngine.playClickSound();
@@ -192,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       preferenceService.setTheme(newTheme);
       document.documentElement.setAttribute('data-theme', newTheme);
       canvasRenderer.setTheme(newTheme);
+      uiManager.updateThemeButton(newTheme);
       if (coordinator.session) {
         canvasRenderer.render(coordinator.session);
       }
@@ -226,7 +229,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 页面失焦自动暂停
   window.addEventListener('blur', () => {
     if (coordinator.state === 'PLAYING') {
       coordinator.pause();

@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制 (v1.1: BGM 开关按钮、独立音效切换、机甲弹窗挂载)
+ * @description: DOM 界面管理与控制 (v1.2: 增补昼夜模式快速切换按钮及图标联动)
  */
 export class UIManager {
   constructor() {
@@ -16,15 +16,14 @@ export class UIManager {
       btnPlayPause: document.getElementById('btn-play-pause'),
       btnRestart: document.getElementById('btn-restart'),
       btnMute: document.getElementById('btn-mute'),
-      btnBgm: document.getElementById('btn-bgm'), // v1.1 增补
+      btnBgm: document.getElementById('btn-bgm'),
+      btnThemeToggle: document.getElementById('btn-theme-toggle'), // v1.2 增补昼夜切换
       btnLeaderboard: document.getElementById('btn-leaderboard'),
       btnSettings: document.getElementById('btn-settings'),
 
-      // 遮罩提示
       readyOverlay: document.getElementById('ready-overlay'),
       pauseOverlay: document.getElementById('pause-overlay'),
 
-      // 结算弹窗
       gameOverModal: document.getElementById('gameover-modal'),
       modalTitle: document.getElementById('modal-title'),
       modalFinalScore: document.getElementById('modal-final-score'),
@@ -33,21 +32,18 @@ export class UIManager {
       btnSubmitRank: document.getElementById('btn-submit-rank'),
       btnPlayAgain: document.getElementById('btn-play-again'),
 
-      // 排行榜弹窗
       leaderboardModal: document.getElementById('leaderboard-modal'),
       leaderboardList: document.getElementById('leaderboard-list'),
       btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
       btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
 
-      // 设置弹窗
       settingsModal: document.getElementById('settings-modal'),
       selectTheme: document.getElementById('select-theme'),
       selectDifficulty: document.getElementById('select-difficulty'),
       toggleSound: document.getElementById('toggle-sound'),
-      toggleBgm: document.getElementById('toggle-bgm'), // v1.1 增补
+      toggleBgm: document.getElementById('toggle-bgm'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
 
-      // 移动端控制器
       mobileControls: document.getElementById('mobile-controls')
     };
   }
@@ -55,7 +51,6 @@ export class UIManager {
   updateScoreboard(currentScore, highScore) {
     if (this.dom.scoreValue) {
       this.dom.scoreValue.textContent = String(currentScore);
-      // 微弹跳动画类触发
       this.dom.scoreValue.classList.remove('score-bump');
       void this.dom.scoreValue.offsetWidth;
       this.dom.scoreValue.classList.add('score-bump');
@@ -91,7 +86,7 @@ export class UIManager {
     if (!this.dom.gameOverModal) return;
 
     if (this.dom.modalTitle) {
-      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 核心解体 (Game Over)';
+      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 游戏结束 (Game Over)';
     }
     if (this.dom.modalFinalScore) {
       this.dom.modalFinalScore.textContent = String(score);
@@ -190,6 +185,14 @@ export class UIManager {
     if (this.dom.btnBgm) {
       this.dom.btnBgm.textContent = bgmEnabled ? '🎵' : '🔇';
       this.dom.btnBgm.setAttribute('aria-label', bgmEnabled ? '点击静音背景音乐 (M)' : '点击开启背景音乐 (M)');
+    }
+  }
+
+  updateThemeButton(currentTheme) {
+    if (this.dom.btnThemeToggle) {
+      const isDay = currentTheme === 'day';
+      this.dom.btnThemeToggle.textContent = isDay ? '☀️' : '🌙';
+      this.dom.btnThemeToggle.setAttribute('aria-label', isDay ? '当前为白天模式，点击切换黑夜 (T)' : '当前为黑夜模式，点击切换白天 (T)');
     }
   }
 }

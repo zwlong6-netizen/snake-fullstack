@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/storage/LocalStorageAdapter.js
- * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1 自动迁移与降级保护
+ * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2 自动迁移与降级保护
  */
 import { InMemoryStorageAdapter } from './InMemoryStorageAdapter.js';
 import { STORAGE_KEYS, DEFAULT_PREFERENCES, SCHEMA_VERSION } from '../../common/Constants.js';
@@ -8,9 +8,6 @@ import { STORAGE_KEYS, DEFAULT_PREFERENCES, SCHEMA_VERSION } from '../../common/
 export { STORAGE_KEYS, DEFAULT_PREFERENCES };
 
 export class LocalStorageAdapter {
-  /**
-   * @param {Object} [storageBackend] 默认为全局 localStorage，可注入测试 mock
-   */
   constructor(storageBackend = null) {
     this._memoryFallback = new InMemoryStorageAdapter();
     this._isFallbackActive = false;
@@ -68,7 +65,7 @@ export class LocalStorageAdapter {
   }
 
   /**
-   * 读取偏好设置，并执行 Schema 1.0 -> 1.1 自动无损升级
+   * 读取偏好设置，并执行 Schema 1.0 / 1.1 -> 1.2 自动无损升级
    * @returns {Object}
    */
   getPreferences() {
@@ -83,12 +80,23 @@ export class LocalStorageAdapter {
       }
 
       let upgraded = false;
-      // 检查版本与 bgmEnabled 字段进行平滑升级
-      if (parsed.version !== SCHEMA_VERSION || typeof parsed.bgmEnabled === 'undefined') {
+
+      // 检查版本与字段完整性进行平滑升级
+      if (parsed.version !== SCHEMA_VERSION) {
         parsed.version = SCHEMA_VERSION;
-        if (typeof parsed.bgmEnabled === 'undefined') {
-          parsed.bgmEnabled = true;
-        }
+        upgraded = true;
+      }
+
+      // v1.1 增补 bgmEnabled
+      if (typeof parsed.bgmEnabled === 'undefined') {
+        parsed.bgmEnabled = true;
+        upgraded = true;
+      }
+
+      // v1.2 主题合法性与映射 (day / night / classic / neon / retro)
+      const validThemes = ['day', 'night', 'neon', 'classic', 'retro'];
+      if (!validThemes.includes(parsed.theme)) {
+        parsed.theme = 'day';
         upgraded = true;
       }
 
@@ -104,19 +112,11 @@ export class LocalStorageAdapter {
     }
   }
 
-  /**
-   * 保存偏好设置
-   * @param {Object} prefs 
-   */
   savePreferences(prefs) {
     const safePrefs = Object.assign({}, DEFAULT_PREFERENCES, prefs, { version: SCHEMA_VERSION });
     this._safeSetRaw(STORAGE_KEYS.PREFERENCES, JSON.stringify(safePrefs));
   }
 
-  /**
-   * 读取历史最高分
-   * @returns {number}
-   */
   getHighScore() {
     const raw = this._safeGetRaw(STORAGE_KEYS.HIGHSCORE);
     if (!raw) return 0;
@@ -124,19 +124,11 @@ export class LocalStorageAdapter {
     return isNaN(val) || val < 0 ? 0 : val;
   }
 
-  /**
-   * 保存历史最高分
-   * @param {number} score 
-   */
   saveHighScore(score) {
     const num = Math.max(0, Math.floor(Number(score) || 0));
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, String(num));
   }
 
-  /**
-   * 读取排行榜数据（Top 10）
-   * @returns {Array}
-   */
   getLeaderboard() {
     const raw = this._safeGetRaw(STORAGE_KEYS.LEADERBOARD);
     if (!raw) return [];
@@ -155,19 +147,12 @@ export class LocalStorageAdapter {
     }
   }
 
-  /**
-   * 保存排行榜（最多 10 条）
-   * @param {Array} list 
-   */
   saveLeaderboard(list) {
     if (!Array.isArray(list)) list = [];
     const validTop10 = list.slice(0, 10);
     this._safeSetRaw(STORAGE_KEYS.LEADERBOARD, JSON.stringify(validTop10));
   }
 
-  /**
-   * 清空排行榜数据并重置最高分
-   */
   clearLeaderboard() {
     this._safeRemoveRaw(STORAGE_KEYS.LEADERBOARD);
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, '0');

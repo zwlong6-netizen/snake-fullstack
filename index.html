@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="neon">
+<html lang="zh-CN" data-theme="day">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>经典贪吃蛇 · 纯前端单机版 v1.1</title>
+  <title>经典贪吃蛇 · 纯前端单机版 v1.2</title>
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/responsive.css">
@@ -25,6 +25,7 @@
       <div class="header-actions">
         <button id="btn-play-pause" class="btn btn-primary" aria-label="开始游戏">开始 (空格)</button>
         <button id="btn-restart" class="btn" aria-label="重新开始">重置 (R)</button>
+        <button id="btn-theme-toggle" class="btn btn-icon" aria-label="切换昼夜模式 (T)">☀️</button>
         <button id="btn-mute" class="btn btn-icon" aria-label="音效开关">🔊</button>
         <button id="btn-bgm" class="btn btn-icon" aria-label="背景音乐开关 (M)">🎵</button>
         <button id="btn-leaderboard" class="btn btn-icon" aria-label="排行榜">🏆</button>
@@ -38,13 +39,13 @@
 
       <!-- 待机就绪遮罩 -->
       <div id="ready-overlay" class="overlay">
-        <h2>CYBER SNAKE</h2>
+        <h2>SNAKE WEB v1.2</h2>
         <p>按空格键或点击【开始】启动</p>
       </div>
 
       <!-- 暂停提示遮罩 -->
       <div id="pause-overlay" class="overlay hidden">
-        <h2>系统已挂起 (PAUSED)</h2>
+        <h2>游戏已暂停 (PAUSED)</h2>
         <p>按 P 键或点击【继续】恢复</p>
       </div>
     </main>
@@ -55,6 +56,7 @@
       <span class="shortcut-item"><kbd>空格</kbd> 开始/暂停</span>
       <span class="shortcut-item"><kbd>P</kbd> 暂停</span>
       <span class="shortcut-item"><kbd>R</kbd> 重启</span>
+      <span class="shortcut-item"><kbd>T</kbd> 昼夜切换</span>
       <span class="shortcut-item"><kbd>M</kbd> 音乐切换</span>
     </footer>
 
@@ -73,7 +75,7 @@
   <div id="gameover-modal" class="modal-backdrop hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h3 id="modal-title">💀 核心解体 (Game Over)</h3>
+        <h3 id="modal-title">💀 游戏结束 (Game Over)</h3>
       </div>
       <div class="modal-body">
         <div class="settlement-score-box">
@@ -123,8 +125,9 @@
         <div class="setting-row">
           <label for="select-theme">主题视觉</label>
           <select id="select-theme" class="select-ctrl">
-            <option value="neon">赛博霓虹 (Cyber Neon)</option>
-            <option value="classic">经典像素 (Classic 8-bit)</option>
+            <option value="day">白天明亮 (Day Mode)</option>
+            <option value="night">黑夜赛博 (Night Mode)</option>
+            <option value="classic">经典绿黑 (Classic 8-bit)</option>
             <option value="retro">复古掌机 (GameBoy Retro)</option>
           </select>
         </div>
@@ -151,16 +154,13 @@
     </div>
   </div>
 
-  <!-- 纯原生 ES6 模块入口 -->
   <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
   <script>
     if (window.location.protocol === 'file:') {
-      // 本地双击 file:/// 协议：加载非 module 的打包 bundle.js，彻底规避 CORS/null origin 限制
       const s = document.createElement('script');
       s.src = 'bundle.js';
       document.head.appendChild(s);
     } else {
-      // 现代静态托管服务器：直接使用原生 ES Modules
       const s = document.createElement('script');
       s.type = 'module';
       s.src = 'js/main.js';

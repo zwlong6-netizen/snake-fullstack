@@ -1,12 +1,12 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/GameCoordinator.js
- * @description: 游戏主协调器与循环驱动引擎 (v1.1: 深度集成 Lookahead BGM、粒子爆发与屏幕微震)
+ * @description: 游戏主协调器与循环驱动引擎 (v1.2: 支持道具速度 Buff 动态时钟调节、特殊食物音画联动)
  */
 import { Direction } from '../domain/models/Direction.js';
 import { GameSession, SessionState } from '../domain/models/GameSession.js';
 import { CollisionDetector } from '../domain/services/CollisionDetector.js';
 import { FoodSpawner } from '../domain/services/FoodSpawner.js';
-import { TICK_INTERVAL_MS } from '../common/Constants.js';
+import { TICK_INTERVAL_MS, FoodType } from '../common/Constants.js';
 
 export { TICK_INTERVAL_MS };
 
@@ -39,16 +39,6 @@ export class InputBuffer {
 }
 
 export class GameCoordinator {
-  /**
-   * @param {Object} options
-   * @param {Object} options.canvasRenderer
-   * @param {Object} options.audioEngine
-   * @param {Object} options.scoreboardService
-   * @param {Object} options.preferenceService
-   * @param {Object} options.uiManager
-   * @param {Object} [options.particleSystem=null]
-   * @param {Object} [options.screenShaker=null]
-   */
   constructor({ canvasRenderer, audioEngine, scoreboardService, preferenceService, uiManager, particleSystem = null, screenShaker = null }) {
     this.renderer = canvasRenderer;
     this.audio = audioEngine;
@@ -64,13 +54,30 @@ export class GameCoordinator {
     this.rafId = null;
     this.lastTime = 0;
     this.accumulator = 0;
-    this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
+    this.baseTickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
 
     this._loop = this._loop.bind(this);
   }
 
   get state() {
     return this.session ? this.session.state : SessionState.READY;
+  }
+
+  /**
+   * 动态计算当前 Tick 物理间隔 (考虑加速/减速道具 Buff 影响)
+   */
+  get currentTickInterval() {
+    let interval = this.baseTickInterval;
+    if (this.session && this.session.activeBuff) {
+      if (this.session.activeBuff.type === FoodType.SPEED_UP) {
+        // 加速 35%: 步长减为 65%
+        interval = Math.round(interval * 0.65);
+      } else if (this.session.activeBuff.type === FoodType.SLOW_DOWN) {
+        // 减速 35%: 步长增为 135%
+        interval = Math.round(interval * 1.35);
+      }
+    }
+    return Math.max(30, interval);
   }
 
   init() {
@@ -81,7 +88,7 @@ export class GameCoordinator {
       collisionDetector,
       foodSpawner
     });
-    this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
+    this.baseTickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
     this.inputBuffer.clear();
     if (this.particles) {
       this.particles.clear();
@@ -104,7 +111,7 @@ export class GameCoordinator {
       this.session.start();
       this.inputBuffer.clear();
       this.audio.playClickSound();
-      this.audio.startBgm(); // 启动 128 BPM 律动
+      this.audio.startBgm();
 
       this.lastTime = performance.now();
       this.accumulator = 0;
@@ -120,7 +127,7 @@ export class GameCoordinator {
       this.session.pause();
       this._stopLoop();
       this.audio.playClickSound();
-      this.audio.pauseBgm(); // 低通滤波沉闷定格
+      this.audio.pauseBgm();
       if (this.ui) {
         this.ui.onGameStateChange(this.session.state);
       }
@@ -131,7 +138,7 @@ export class GameCoordinator {
     if (this.session && this.session.state === SessionState.PAUSED) {
       this.session.resume();
       this.audio.playClickSound();
-      this.audio.resumeBgm(); // 恢复清亮高频
+      this.audio.resumeBgm();
       this.lastTime = performance.now();
       this.accumulator = 0;
       this._startLoop();
@@ -157,6 +164,24 @@ export class GameCoordinator {
         this.ui.dom.toggleBgm.checked = nextState;
       }
     }
+  }
+
+  toggleTheme() {
+    const nextTheme = this.preferences.toggleDayNight();
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    if (this.renderer) {
+      this.renderer.setTheme(nextTheme);
+      if (this.session) {
+        this.renderer.render(this.session);
+      }
+    }
+    if (this.ui) {
+      this.ui.updateThemeButton(nextTheme);
+      if (this.ui.dom.selectTheme) {
+        this.ui.dom.selectTheme.value = nextTheme;
+      }
+    }
+    return nextTheme;
   }
 
   queueDirection(direction) {
@@ -191,7 +216,9 @@ export class GameCoordinator {
     this.accumulator += delta;
 
     let steps = 0;
-    while (this.accumulator >= this.tickInterval && steps < 5) {
+    const interval = this.currentTickInterval;
+
+    while (this.accumulator >= interval && steps < 5) {
       const nextDir = this.inputBuffer.pop();
       if (nextDir) {
         this.session.changeDirection(nextDir);
@@ -204,20 +231,18 @@ export class GameCoordinator {
         break;
       }
 
-      this.accumulator -= this.tickInterval;
+      this.accumulator -= interval;
       steps++;
     }
 
-    if (this.accumulator >= this.tickInterval) {
+    if (this.accumulator >= interval) {
       this.accumulator = 0;
     }
 
-    // 粒子步进更新
     if (this.particles) {
       this.particles.update();
     }
 
-    // 渲染当帧
     if (this.renderer) {
       this.renderer.render(this.session, now);
     }
@@ -231,31 +256,56 @@ export class GameCoordinator {
 
   _handleStepResult(result) {
     if (result.type === 'FOOD_EATEN') {
-      this.audio.playEatSound();
+      const foodType = result.foodType || FoodType.APPLE;
+
+      // 1. 播放各道具专属音效
+      switch (foodType) {
+        case FoodType.GOLDEN:
+          this.audio.playGoldenEatSound();
+          break;
+        case FoodType.SPEED_UP:
+          this.audio.playSpeedUpSound();
+          break;
+        case FoodType.SLOW_DOWN:
+          this.audio.playSlowDownSound();
+          break;
+        case FoodType.SHRINK:
+          this.audio.playShrinkSound();
+          break;
+        case FoodType.APPLE:
+        default:
+          this.audio.playEatSound();
+          break;
+      }
+
       const currentScore = this.session.score;
       const displayHighScore = Math.max(currentScore, this.scoreboard.highScore);
       if (this.ui) {
         this.ui.updateScoreboard(currentScore, displayHighScore);
       }
 
-      // 触发进食爆破微粒子 (20 颗)
-      if (this.particles && this.session.food) {
+      // 2. 触发道具色彩粒子爆发
+      if (this.particles && this.session.snake) {
         const cellSize = 30;
         const px = this.session.snake.head.x * cellSize + cellSize / 2;
         const py = this.session.snake.head.y * cellSize + cellSize / 2;
-        const color = this.preferences.theme === 'neon' ? '#ff0055' : '#F44336';
-        this.particles.spawnEatBurst(px, py, color);
+
+        let particleColor = '#ff334b';
+        if (foodType === FoodType.GOLDEN) particleColor = '#ffd700';
+        else if (foodType === FoodType.SPEED_UP) particleColor = '#ff6600';
+        else if (foodType === FoodType.SLOW_DOWN) particleColor = '#00ccff';
+        else if (foodType === FoodType.SHRINK) particleColor = '#00ff88';
+
+        this.particles.spawnEatBurst(px, py, particleColor);
       }
     } else if (result.type === 'COLLISION') {
       this.audio.playGameOverSound();
-      this.audio.triggerBgmGameOver(); // BGM 降调下坠
+      this.audio.triggerBgmGameOver();
 
-      // 触发屏幕微震 (±3px 150ms)
       if (this.shaker) {
         this.shaker.shake(150, 3);
       }
 
-      // 触发蛇身逐节解体连锁光爆
       if (this.particles && this.session.snake) {
         const cellSize = 30;
         const coords = this.session.snake.segments.map(s => ({

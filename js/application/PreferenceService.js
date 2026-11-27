@@ -1,11 +1,8 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/PreferenceService.js
- * @description: 用户偏好用例服务 (支持 v1.1 BGM 控制)
+ * @description: 用户偏好用例服务 (v1.2 支持昼夜主题扩展与快速切换)
  */
 export class PreferenceService {
-  /**
-   * @param {Object} storageAdapter
-   */
   constructor(storageAdapter) {
     this._storage = storageAdapter;
     this._preferences = this._storage.getPreferences();
@@ -16,7 +13,7 @@ export class PreferenceService {
   }
 
   get theme() {
-    return this._preferences.theme || 'neon';
+    return this._preferences.theme || 'day';
   }
 
   get difficulty() {
@@ -36,11 +33,18 @@ export class PreferenceService {
   }
 
   setTheme(themeName) {
-    const valid = ['classic', 'neon', 'retro'];
+    const valid = ['day', 'night', 'neon', 'classic', 'retro'];
     if (valid.includes(themeName)) {
       this._preferences.theme = themeName;
       this._storage.savePreferences(this._preferences);
     }
+  }
+
+  toggleDayNight() {
+    // 若当前为 day 则切 night；否则一律切 day
+    const nextTheme = this.theme === 'day' ? 'night' : 'day';
+    this.setTheme(nextTheme);
+    return nextTheme;
   }
 
   setDifficulty(difficulty) {
