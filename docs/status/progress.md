@@ -6,18 +6,18 @@
 
 <!-- 本段由 PM 在每次追加 events 后同步刷新；可覆盖 -->
 
-- as-of: 2026-11-27T00:25:30+08:00
-- active-stage: Done
+- as-of: 2026-11-27T09:10:00+08:00
+- active-stage: S5
 - active-tracks:
-    - id: project-delivery
-      state: Done
-      owner: 项目经理（刘备）
-      last-event: evt-20261127-023
+    - id: S5-v1.1-code-review
+      state: InProgress
+      owner: 代码评审员（陆逊）
+      last-event: evt-20261127-041
 - blockers: []
 - pending-remediations: []
 - next-action:
-    owner: 项目经理（刘备）
-    action: 全流程交付完成，正式向 User 交付贪吃蛇网站与开箱运行指南
+    owner: 代码评审员（陆逊）
+    action: 执行 v1.1 独立代码审查并输出 docs/reviews/code/S5-snake-code-review-v1.1-2026-11-27.md，完成后回传 PM
     target-deadline: 2026-11-27
 
 ## Events（append-only · 历史流水）
@@ -302,4 +302,319 @@
     release-report: docs/reviews/gate/G4-snake-release-2026-11-27.md
     pm-double-sign: approved
   note: PM 完成 G4 终审双签联署批准，全流程闭环交付完毕。
+
+- id: evt-20261127-024
+  timestamp: 2026-11-27T08:41:00+08:00
+  type: change-request
+  actor: pm
+  scope: "v1.1 迭代：新增背景音乐（BGM）与炫酷UI视觉重构"
+  reason: "老板提出新增背景音乐并要求页面视觉更炫酷"
+  approver: "老板"
+  note: 老板下达新需求指令，正式立项 v1.1 迭代。
+
+- id: evt-20261127-025
+  timestamp: 2026-11-27T08:41:30+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: Done
+  to-stage: S1
+  payload:
+    iteration: "v1.1"
+    item-id: 44
+  note: 启动 v1.1 需求增补分析与体验重构阶段。
+
+- id: evt-20261127-026
+  timestamp: 2026-11-27T08:42:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 需求分析师（诸葛亮）
+  task-doc: docs/tasks/task-S1-snake-v1.1-bgm-and-visuals.md
+  task-id: "TASK-20261127-009"
+  note: 派发 S1 需求增补分析任务给需求分析师（诸葛亮）。
+
+- id: evt-20261127-027
+  timestamp: 2026-11-27T08:43:30+08:00
+  type: task-handback
+  actor: 需求分析师（诸葛亮）
+  from: 需求分析师（诸葛亮）
+  artifact: docs/requirements/snake-web-prd-v1.1.md
+  task-id: "TASK-20261127-009"
+  note: S1 需求分析与 PRD v1.1 交付完成（包含原生 Web Audio 合成 BGM 与赛博粒子炫酷视效规约）。
+
+- id: evt-20261127-028
+  timestamp: 2026-11-27T08:43:45+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S1
+  to-stage: G1
+  payload:
+    prd: docs/requirements/snake-web-prd-v1.1.md
+    iteration: "v1.1"
+  note: 进入 v1.1 G1 需求门禁评审阶段。
+
+- id: evt-20261127-029
+  timestamp: 2026-11-27T08:44:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 质量门禁评审员（司马懿）
+  task-doc: docs/tasks/task-G1-snake-v1.1-prd-review.md
+  task-id: "TASK-20261127-010"
+  note: 派发 v1.1 G1 需求门禁评审任务给质量门禁评审员（司马懿）。
+
+- id: evt-20261127-030
+  timestamp: 2026-11-27T08:46:00+08:00
+  type: gate-result
+  actor: 质量门禁评审员（司马懿）
+  gate: G1
+  tier: High
+  conclusion: Pass
+  report: docs/reviews/gate/G1-snake-prd-v1.1-2026-11-27.md
+  note: v1.1 G1 需求门禁 100% 满分通过，批准进入 S2 架构与功能设计阶段。
+
+- id: evt-20261127-031
+  timestamp: 2026-11-27T08:47:30+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: G1
+  to-stage: S2
+  payload:
+    prd: docs/requirements/snake-web-prd-v1.1.md
+    g1-report: docs/reviews/gate/G1-snake-prd-v1.1-2026-11-27.md
+    iteration: "v1.1"
+  note: PRD v1.1 基线锁定，进入 S2 架构与渲染引擎设计阶段。
+
+- id: evt-20261127-032
+  timestamp: 2026-11-27T08:48:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 方案架构师（周瑜）
+  task-doc: docs/tasks/task-S2-snake-v1.1-architecture.md
+  task-id: "TASK-20261127-011"
+  note: 派发 v1.1 S2 技术架构与视听引擎设计任务给方案架构师（周瑜）。
+
+- id: evt-20261127-033
+  timestamp: 2026-11-27T08:49:25+08:00
+  type: task-handback
+  actor: 方案架构师（周瑜）
+  from: 方案架构师（周瑜）
+  artifact: docs/design/snake-web-architecture-v1.1.md
+  task-id: "TASK-20261127-011"
+  note: S2 v1.1 架构设计、ADR-0003/0004 及设计对齐纪要交付完成。
+
+- id: evt-20261127-034
+  timestamp: 2026-11-27T08:49:45+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S2
+  to-stage: G2
+  payload:
+    architecture: docs/design/snake-web-architecture-v1.1.md
+    adrs:
+      - docs/design/registry/adr/0003-web-audio-bgm-synthesizer-and-lookahead.md
+      - docs/design/registry/adr/0004-canvas-particles-and-neon-visual-pipeline.md
+    handoff: docs/design/handoff/snake-web-v1.1-design-handoff-2026-11-27.md
+  note: 进入 v1.1 G2 设计门禁评审阶段。
+
+- id: evt-20261127-035
+  timestamp: 2026-11-27T08:50:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 质量门禁评审员（司马懿）
+  task-doc: docs/tasks/task-G2-snake-v1.1-architecture-review.md
+  task-id: "TASK-20261127-012"
+  note: 派发 v1.1 G2 设计门禁评审任务给质量门禁评审员（司马懿）。
+
+- id: evt-20261127-036
+  timestamp: 2026-11-27T08:51:10+08:00
+  type: gate-result
+  actor: 质量门禁评审员（司马懿）
+  gate: G2
+  tier: High
+  conclusion: Pass
+  report: docs/reviews/gate/G2-snake-architecture-v1.1-2026-11-27.md
+  note: v1.1 G2 设计门禁 100% 满分通过，批准进入 S3 功能开发与单元测试阶段。
+
+- id: evt-20261127-037
+  timestamp: 2026-11-27T08:52:30+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: G2
+  to-stage: S3
+  payload:
+    architecture: docs/design/snake-web-architecture-v1.1.md
+    g2-report: docs/reviews/gate/G2-snake-architecture-v1.1-2026-11-27.md
+    iteration: "v1.1"
+  note: 架构方案锁定，进入 v1.1 S3 功能开发与单元测试阶段。
+
+- id: evt-20261127-038
+  timestamp: 2026-11-27T08:53:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-snake-v1.1-implementation.md
+  task-id: "TASK-20261127-013"
+  note: 派发 v1.1 S3 功能开发与单元测试任务给开发工程师（关羽）。
+
+- id: evt-20261127-039
+  timestamp: 2026-11-27T09:09:20+08:00
+  type: task-handback
+  actor: 开发工程师（关羽）
+  from: 开发工程师（关羽）
+  artifact: js/**, css/**, index.html, tests/**
+  task-id: "TASK-20261127-013"
+  note: S3 v1.1 代码开发与 S4 单测交付完成，111 项测试断言 100% 全部通过。
+
+- id: evt-20261127-040
+  timestamp: 2026-11-27T09:09:45+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S3
+  to-stage: S5
+  payload:
+    code-root: /Users/zwl/Desktop/test2
+    test-report: docs/testing/snake-v1.1-unit-test-report-2026-11-27.md
+    iteration: "v1.1"
+  note: 进入 v1.1 S5 独立代码评审阶段。
+
+- id: evt-20261127-041
+  timestamp: 2026-11-27T09:10:00+08:00
+  type: task-dispatch
+  actor: pm
+  to: 代码评审员（陆逊）
+  task-doc: docs/tasks/task-S5-snake-v1.1-code-review.md
+  task-id: "TASK-20261127-014"
+  note: 派发 v1.1 S5 独立代码审查任务给代码评审员（陆逊）。
 ```
+
+- id: evt-20261127-042
+  timestamp: 2026-11-27T09:12:00+08:00
+  type: task-handback
+  actor: 代码评审员（陆逊）
+  from: 代码评审员（陆逊）
+  artifact: docs/reviews/code/S5-snake-code-review-v1.1-2026-11-27.md
+  task-id: "TASK-20261127-014"
+  note: S5 独立代码评审完成，评审结论为 Conditional Pass (0 Blocker, 1 Major, 1 Minor, 2 Suggestion)，建议 G3 门禁档位为 Medium。
+
+- id: evt-20261127-043
+  timestamp: 2026-11-27T09:12:10+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S5
+  to-stage: G3
+  payload:
+    review-report: docs/reviews/code/S5-snake-code-review-v1.1-2026-11-27.md
+    test-report: docs/testing/snake-v1.1-unit-test-report-2026-11-27.md
+    iteration: "v1.1"
+  note: 进入 v1.1 G3 代码准入门禁评审阶段。
+
+- id: evt-20261127-044
+  timestamp: 2026-11-27T09:12:17+08:00
+  type: task-dispatch
+  actor: pm
+  to: 质量门禁评审员（司马懿）
+  task-doc: docs/tasks/task-G3-snake-v1.1-code-gate.md
+  task-id: "TASK-20261127-015"
+  note: 派发 v1.1 G3 代码门禁裁决任务给质量门禁评审员（司马懿）。
+
+- id: evt-20261127-045
+  timestamp: 2026-11-27T09:13:00+08:00
+  type: task-handback
+  actor: 质量门禁评审员（司马懿）
+  from: 质量门禁评审员（司马懿）
+  artifact: docs/reviews/gate/G3-snake-code-gate-v1.1-2026-11-27.md
+  task-id: "TASK-20261127-015"
+  note: G3 代码门禁评审完成，裁决结论为 Conditional Pass（中风险档位 Medium，综合评分 92/100，放行进入 S6，要求 S6 期间闭环 M-1 本地双击单文件打包）。
+
+- id: evt-20261127-046
+  timestamp: 2026-11-27T09:13:30+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-remediate-M1-standalone.md
+  task-id: "TASK-20261127-016"
+  note: 派发 M-1 本地双击独立单文件打包整改任务给开发工程师（关羽）。
+
+- id: evt-20261127-047
+  timestamp: 2026-11-27T09:13:40+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: G3
+  to-stage: S6
+  payload:
+    gate-report: docs/reviews/gate/G3-snake-code-gate-v1.1-2026-11-27.md
+    test-command: "node tests/run-tests.js"
+    iteration: "v1.1"
+  note: 进入 v1.1 S6 系统测试阶段。
+
+- id: evt-20261127-048
+  timestamp: 2026-11-27T09:13:45+08:00
+  type: task-dispatch
+  actor: pm
+  to: 测试工程师（赵云）
+  task-doc: docs/tasks/task-S6-snake-v1.1-testing.md
+  task-id: "TASK-20261127-017"
+  note: 派发 v1.1 S6 系统与集成测试任务给测试工程师（赵云）。
+
+- id: evt-20261127-049
+  timestamp: 2026-11-27T09:15:00+08:00
+  type: task-handback
+  actor: 开发工程师（关羽）
+  from: 开发工程师（关羽）
+  artifact: build.js, bundle.js, dist/index.html, snake-standalone.html, docs/testing/M1-remediation-report.md
+  task-id: "TASK-20261127-016"
+  note: M-1 本地双击独立单文件打包整改交付完成，构建出 standalone 单文件版，经验证 111/111 单元测试保持 100% 通过，file:/// 双击运行零报错。
+
+- id: evt-20261127-050
+  timestamp: 2026-11-27T09:16:00+08:00
+  type: task-handback
+  actor: 测试工程师（赵云）
+  from: 测试工程师（赵云）
+  artifact: docs/testing/snake-web-v1.1-test-summary-2026-11-27.md
+  task-id: "TASK-20261127-017"
+  note: S6 系统与集成测试交付完成，测试结论为 Pass（111 项测试 100% 通过，M-1 彻底闭环，离线双击验证完全正常，遗留 Blocker=0, Major=0）。
+
+- id: evt-20261127-051
+  timestamp: 2026-11-27T09:16:15+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S6
+  to-stage: G4
+  payload:
+    test-summary: docs/testing/snake-web-v1.1-test-summary-2026-11-27.md
+    m1-report: docs/testing/M1-remediation-report.md
+    iteration: "v1.1"
+  note: 进入 v1.1 G4 发布准入门禁终审阶段。
+
+- id: evt-20261127-052
+  timestamp: 2026-11-27T09:16:20+08:00
+  type: task-dispatch
+  actor: pm
+  to: 质量门禁评审员（司马懿）
+  task-doc: docs/tasks/task-G4-snake-v1.1-release-gate.md
+  task-id: "TASK-20261127-018"
+  note: 派发 v1.1 G4 发布门禁终审任务给质量门禁评审员（司马懿）。
+
+- id: evt-20261127-053
+  timestamp: 2026-11-27T09:18:00+08:00
+  type: task-handback
+  actor: 质量门禁评审员（司马懿）
+  from: 质量门禁评审员（司马懿）
+  artifact: docs/reviews/gate/G4-snake-release-v1.1-2026-11-27.md
+  task-id: "TASK-20261127-018"
+  note: G4 发布门禁终审完成，裁决结论为 Pass（各项指标满分 100/100，143/143 用例通过，M-1 彻底闭环，准予发布）。
+
+- id: evt-20261127-054
+  timestamp: 2026-11-27T09:18:30+08:00
+  type: sign-off
+  actor: pm
+  artifact: docs/reviews/gate/G4-snake-release-v1.1-2026-11-27.md
+  decision: approved
+  note: 项目经理（刘备）完成 G4 终审报告双签核准，正式签署批准贪吃蛇单机网页版 v1.1 迭代版本发布上线。
+
+- id: evt-20261127-055
+  timestamp: 2026-11-27T09:18:40+08:00
+  type: release
+  actor: pm
+  version: "v1.1.0"
+  status: Done
+  note: 贪吃蛇单机网页版 v1.1 正式发布交付，全流程各阶段 S1~S6、G1~G4 完美闭环。

@@ -2,20 +2,21 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>自动化测试报告 · 贪吃蛇网站</title>
+  <title>自动化测试报告 · 贪吃蛇网站 v1.1</title>
   <style>
-    body { font-family: monospace; background: #121212; color: #fff; padding: 24px; line-height: 1.6; }
-    .pass { color: #4CAF50; font-weight: bold; }
-    .fail { color: #F44336; font-weight: bold; }
-    .suite { margin: 16px 0 8px; font-size: 16px; border-bottom: 1px solid #333; padding-bottom: 4px; }
+    body { font-family: monospace; background: #07090e; color: #e0f8ff; padding: 24px; line-height: 1.6; }
+    .pass { color: #00f3ff; font-weight: bold; }
+    .fail { color: #ff0055; font-weight: bold; }
+    .suite { margin: 16px 0 8px; font-size: 16px; border-bottom: 1px solid rgba(0, 243, 255, 0.2); padding-bottom: 4px; color: #ffaa00; }
   </style>
 </head>
 <body>
-  <h1>贪吃蛇自动化单元测试运行器 (Browser Runner)</h1>
-  <div id="output">正在执行测试...</div>
+  <h1>CYBER SNAKE 自动化单元测试运行器 (v1.1)</h1>
+  <div id="output">正在执行测试套件...</div>
   <script type="module">
     import { runDomainTests } from './domain.test.js';
     import { runStorageTests } from './storage.test.js';
+    import { runFxAudioTests } from './fx_audio.test.js';
 
     const out = document.getElementById('output');
     out.innerHTML = '';
@@ -66,11 +67,13 @@
 
     async function run() {
       try {
-        log('▶ 执行 domain.test.js...', 'suite');
+        log('▶ [Suite 1] 领域层业务逻辑与状态机测试 (domain.test.js)...', 'suite');
         await runDomainTests(assert);
-        log('▶ 执行 storage.test.js...', 'suite');
+        log('▶ [Suite 2] 存储适配器与 Schema 1.1 升级迁移测试 (storage.test.js)...', 'suite');
         await runStorageTests(assert);
-        log(`\n=========================================\n全部测试通过！总共 ${total} 项断言，0 失败。\n=========================================`, 'pass');
+        log('▶ [Suite 3] 视听合成与粒子对象池测试 (fx_audio.test.js)...', 'suite');
+        await runFxAudioTests(assert);
+        log(`\n=========================================\n全部测试 100% 通过！总共 ${total} 项断言，0 失败。\n=========================================`, 'pass');
       } catch (e) {
         log(`\n测试执行中断: ${e.message}`, 'fail');
       }

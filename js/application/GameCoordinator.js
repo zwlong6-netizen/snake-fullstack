@@ -1,17 +1,14 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/GameCoordinator.js
- * @description: 游戏主协调器与循环驱动引擎（采用 rAF 渲染 + Accumulator 逻辑步进）
+ * @description: 游戏主协调器与循环驱动引擎 (v1.1: 深度集成 Lookahead BGM、粒子爆发与屏幕微震)
  */
 import { Direction } from '../domain/models/Direction.js';
 import { GameSession, SessionState } from '../domain/models/GameSession.js';
 import { CollisionDetector } from '../domain/services/CollisionDetector.js';
 import { FoodSpawner } from '../domain/services/FoodSpawner.js';
+import { TICK_INTERVAL_MS } from '../common/Constants.js';
 
-export const TICK_INTERVAL_MS = Object.freeze({
-  easy: 180,
-  normal: 120,
-  hard: 75
-});
+export { TICK_INTERVAL_MS };
 
 export class InputBuffer {
   constructor(maxSize = 2) {
@@ -19,11 +16,6 @@ export class InputBuffer {
     this.maxSize = maxSize;
   }
 
-  /**
-   * @param {Object} direction 
-   * @param {Object} currentDirection 
-   * @returns {boolean}
-   */
   push(direction, currentDirection) {
     if (!direction) return false;
     const referenceDir = this.queue.length > 0 ? this.queue[this.queue.length - 1] : currentDirection;
@@ -54,13 +46,17 @@ export class GameCoordinator {
    * @param {Object} options.scoreboardService
    * @param {Object} options.preferenceService
    * @param {Object} options.uiManager
+   * @param {Object} [options.particleSystem=null]
+   * @param {Object} [options.screenShaker=null]
    */
-  constructor({ canvasRenderer, audioEngine, scoreboardService, preferenceService, uiManager }) {
+  constructor({ canvasRenderer, audioEngine, scoreboardService, preferenceService, uiManager, particleSystem = null, screenShaker = null }) {
     this.renderer = canvasRenderer;
     this.audio = audioEngine;
     this.scoreboard = scoreboardService;
     this.preferences = preferenceService;
     this.ui = uiManager;
+    this.particles = particleSystem;
+    this.shaker = screenShaker;
 
     this.session = null;
     this.inputBuffer = new InputBuffer(2);
@@ -70,7 +66,6 @@ export class GameCoordinator {
     this.accumulator = 0;
     this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
 
-    // 绑定循环上下文
     this._loop = this._loop.bind(this);
   }
 
@@ -88,6 +83,9 @@ export class GameCoordinator {
     });
     this.tickInterval = TICK_INTERVAL_MS[this.preferences.difficulty] || TICK_INTERVAL_MS.normal;
     this.inputBuffer.clear();
+    if (this.particles) {
+      this.particles.clear();
+    }
 
     if (this.renderer) {
       this.renderer.render(this.session);
@@ -106,6 +104,8 @@ export class GameCoordinator {
       this.session.start();
       this.inputBuffer.clear();
       this.audio.playClickSound();
+      this.audio.startBgm(); // 启动 128 BPM 律动
+
       this.lastTime = performance.now();
       this.accumulator = 0;
       this._startLoop();
@@ -120,6 +120,7 @@ export class GameCoordinator {
       this.session.pause();
       this._stopLoop();
       this.audio.playClickSound();
+      this.audio.pauseBgm(); // 低通滤波沉闷定格
       if (this.ui) {
         this.ui.onGameStateChange(this.session.state);
       }
@@ -130,6 +131,7 @@ export class GameCoordinator {
     if (this.session && this.session.state === SessionState.PAUSED) {
       this.session.resume();
       this.audio.playClickSound();
+      this.audio.resumeBgm(); // 恢复清亮高频
       this.lastTime = performance.now();
       this.accumulator = 0;
       this._startLoop();
@@ -145,10 +147,18 @@ export class GameCoordinator {
     this.start();
   }
 
-  /**
-   * 外部输入方向（键盘或手势）
-   * @param {Object} direction 
-   */
+  toggleBgm() {
+    const nextState = !this.preferences.bgmEnabled;
+    this.preferences.setBgmEnabled(nextState);
+    this.audio.setBgmEnabled(nextState);
+    if (this.ui) {
+      this.ui.updateBgmButton(nextState);
+      if (this.ui.dom.toggleBgm) {
+        this.ui.dom.toggleBgm.checked = nextState;
+      }
+    }
+  }
+
   queueDirection(direction) {
     if (!this.session || this.session.state !== SessionState.PLAYING) {
       return false;
@@ -180,10 +190,8 @@ export class GameCoordinator {
     this.lastTime = now;
     this.accumulator += delta;
 
-    // 逻辑步进累积更新（防止螺旋卡顿，单帧至多累积步进 5 次）
     let steps = 0;
     while (this.accumulator >= this.tickInterval && steps < 5) {
-      // 消费一次防抖缓冲指令
       const nextDir = this.inputBuffer.pop();
       if (nextDir) {
         this.session.changeDirection(nextDir);
@@ -201,12 +209,17 @@ export class GameCoordinator {
     }
 
     if (this.accumulator >= this.tickInterval) {
-      this.accumulator = 0; // 重置防止积压过大
+      this.accumulator = 0;
     }
 
-    // 渲染本帧
+    // 粒子步进更新
+    if (this.particles) {
+      this.particles.update();
+    }
+
+    // 渲染当帧
     if (this.renderer) {
-      this.renderer.render(this.session);
+      this.renderer.render(this.session, now);
     }
 
     if (this.session.state === SessionState.PLAYING) {
@@ -224,11 +237,38 @@ export class GameCoordinator {
       if (this.ui) {
         this.ui.updateScoreboard(currentScore, displayHighScore);
       }
+
+      // 触发进食爆破微粒子 (20 颗)
+      if (this.particles && this.session.food) {
+        const cellSize = 30;
+        const px = this.session.snake.head.x * cellSize + cellSize / 2;
+        const py = this.session.snake.head.y * cellSize + cellSize / 2;
+        const color = this.preferences.theme === 'neon' ? '#ff0055' : '#F44336';
+        this.particles.spawnEatBurst(px, py, color);
+      }
     } else if (result.type === 'COLLISION') {
       this.audio.playGameOverSound();
+      this.audio.triggerBgmGameOver(); // BGM 降调下坠
+
+      // 触发屏幕微震 (±3px 150ms)
+      if (this.shaker) {
+        this.shaker.shake(150, 3);
+      }
+
+      // 触发蛇身逐节解体连锁光爆
+      if (this.particles && this.session.snake) {
+        const cellSize = 30;
+        const coords = this.session.snake.segments.map(s => ({
+          x: s.x * cellSize + cellSize / 2,
+          y: s.y * cellSize + cellSize / 2
+        }));
+        this.particles.spawnDeathShatter(coords, '#00f3ff', '#b026ff');
+      }
+
       this._onGameEnded(false);
     } else if (result.type === 'VICTORY') {
       this.audio.playRecordSound();
+      this.audio.stopBgm();
       this._onGameEnded(true);
     }
   }
@@ -236,7 +276,6 @@ export class GameCoordinator {
   _onGameEnded(isVictory) {
     this._stopLoop();
     const finalScore = this.session.score;
-    // 持久化最高分
     this.scoreboard.recordHighScoreIfNeeded(finalScore);
 
     const isEligible = this.scoreboard.isEligibleForLeaderboard(finalScore);
@@ -246,7 +285,8 @@ export class GameCoordinator {
         isVictory,
         score: finalScore,
         difficulty: this.session.difficulty,
-        isEligible
+        isEligible,
+        defaultName: this.preferences.lastPlayerName
       });
     }
   }

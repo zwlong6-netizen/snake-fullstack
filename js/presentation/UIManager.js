@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制，包含看板、模态框、事件挂载及 XSS 防御渲染
+ * @description: DOM 界面管理与控制 (v1.1: BGM 开关按钮、独立音效切换、机甲弹窗挂载)
  */
 export class UIManager {
   constructor() {
@@ -16,6 +16,7 @@ export class UIManager {
       btnPlayPause: document.getElementById('btn-play-pause'),
       btnRestart: document.getElementById('btn-restart'),
       btnMute: document.getElementById('btn-mute'),
+      btnBgm: document.getElementById('btn-bgm'), // v1.1 增补
       btnLeaderboard: document.getElementById('btn-leaderboard'),
       btnSettings: document.getElementById('btn-settings'),
 
@@ -43,6 +44,7 @@ export class UIManager {
       selectTheme: document.getElementById('select-theme'),
       selectDifficulty: document.getElementById('select-difficulty'),
       toggleSound: document.getElementById('toggle-sound'),
+      toggleBgm: document.getElementById('toggle-bgm'), // v1.1 增补
       btnCloseSettings: document.getElementById('btn-close-settings'),
 
       // 移动端控制器
@@ -50,24 +52,19 @@ export class UIManager {
     };
   }
 
-  /**
-   * 刷新顶部计分看板
-   * @param {number} currentScore 
-   * @param {number} highScore 
-   */
   updateScoreboard(currentScore, highScore) {
     if (this.dom.scoreValue) {
       this.dom.scoreValue.textContent = String(currentScore);
+      // 微弹跳动画类触发
+      this.dom.scoreValue.classList.remove('score-bump');
+      void this.dom.scoreValue.offsetWidth;
+      this.dom.scoreValue.classList.add('score-bump');
     }
     if (this.dom.highScoreValue) {
       this.dom.highScoreValue.textContent = String(highScore);
     }
   }
 
-  /**
-   * 状态流转时更新界面提示
-   * @param {string} state - READY | PLAYING | PAUSED | GAME_OVER | VICTORY
-   */
   onGameStateChange(state) {
     if (this.dom.btnPlayPause) {
       if (state === 'PLAYING') {
@@ -90,15 +87,11 @@ export class UIManager {
     }
   }
 
-  /**
-   * 弹出游戏结算弹窗
-   * @param {Object} options
-   */
   showGameOverModal({ isVictory, score, isEligible, defaultName = 'Player 1' }) {
     if (!this.dom.gameOverModal) return;
 
     if (this.dom.modalTitle) {
-      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 游戏结束';
+      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 核心解体 (Game Over)';
     }
     if (this.dom.modalFinalScore) {
       this.dom.modalFinalScore.textContent = String(score);
@@ -125,10 +118,6 @@ export class UIManager {
     }
   }
 
-  /**
-   * 弹出并渲染排行榜（严格使用 textContent 防御 XSS）
-   * @param {Array} list 
-   */
   showLeaderboardModal(list) {
     if (!this.dom.leaderboardModal || !this.dom.leaderboardList) return;
 
@@ -150,7 +139,7 @@ export class UIManager {
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'player-name';
-        nameSpan.textContent = item.playerName || 'Unknown'; // textContent 防御 XSS
+        nameSpan.textContent = item.playerName || 'Unknown';
 
         const diffSpan = document.createElement('span');
         diffSpan.className = 'difficulty-tag';
@@ -193,7 +182,14 @@ export class UIManager {
   updateMuteButton(soundEnabled) {
     if (this.dom.btnMute) {
       this.dom.btnMute.textContent = soundEnabled ? '🔊' : '🔇';
-      this.dom.btnMute.setAttribute('aria-label', soundEnabled ? '点击静音' : '点击开启声音');
+      this.dom.btnMute.setAttribute('aria-label', soundEnabled ? '点击静音音效' : '点击开启音效');
+    }
+  }
+
+  updateBgmButton(bgmEnabled) {
+    if (this.dom.btnBgm) {
+      this.dom.btnBgm.textContent = bgmEnabled ? '🎵' : '🔇';
+      this.dom.btnBgm.setAttribute('aria-label', bgmEnabled ? '点击静音背景音乐 (M)' : '点击开启背景音乐 (M)');
     }
   }
 }

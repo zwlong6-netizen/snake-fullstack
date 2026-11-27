@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/main.js
- * @description: 贪吃蛇单机网页版顶层启动入口与依赖装配 (Bootstrap)
+ * @description: 贪吃蛇 v1.1 单机网页版顶层启动入口与依赖装配 (Bootstrap)
  */
 import { LocalStorageAdapter } from './infrastructure/storage/LocalStorageAdapter.js';
 import { WebAudioEngine } from './infrastructure/audio/WebAudioEngine.js';
@@ -11,6 +11,8 @@ import { CanvasRenderer } from './presentation/CanvasRenderer.js';
 import { UIManager } from './presentation/UIManager.js';
 import { KeyboardHandler } from './presentation/KeyboardHandler.js';
 import { TouchHandler } from './presentation/TouchHandler.js';
+import { ParticleSystem } from './presentation/ParticleSystem.js';
+import { ScreenShaker } from './presentation/ScreenShaker.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. 实例化基础设施层
@@ -21,16 +23,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const preferenceService = new PreferenceService(storageAdapter);
   const scoreboardService = new ScoreboardService(storageAdapter);
 
-  // 同步用户初始偏好（声音与主题）
+  // 同步用户初始偏好 (音效、BGM 与主题)
   audioEngine.setSoundEnabled(preferenceService.soundEnabled);
+  audioEngine.setBgmEnabled(preferenceService.bgmEnabled);
   document.documentElement.setAttribute('data-theme', preferenceService.theme);
 
-  // 3. 表现层组件初始化
+  // 3. 表现层组件与特效实例化
   const canvas = document.getElementById('game-canvas');
-  const canvasRenderer = new CanvasRenderer(canvas, preferenceService.theme);
+  const canvasContainer = document.getElementById('canvas-container');
+  const particleSystem = new ParticleSystem(200);
+  const screenShaker = new ScreenShaker(canvasContainer);
+
+  const canvasRenderer = new CanvasRenderer(canvas, preferenceService.theme, particleSystem);
   const uiManager = new UIManager();
   uiManager.initElements();
   uiManager.updateMuteButton(preferenceService.soundEnabled);
+  uiManager.updateBgmButton(preferenceService.bgmEnabled);
 
   // 4. 总协调器装配
   const coordinator = new GameCoordinator({
@@ -38,19 +46,20 @@ document.addEventListener('DOMContentLoaded', () => {
     audioEngine,
     scoreboardService,
     preferenceService,
-    uiManager
+    uiManager,
+    particleSystem,
+    screenShaker
   });
 
   // 5. 输入交互挂接
   const keyboardHandler = new KeyboardHandler(coordinator);
   keyboardHandler.bind();
 
-  const touchZone = document.getElementById('canvas-container');
-  const touchHandler = new TouchHandler(coordinator, touchZone);
+  const touchHandler = new TouchHandler(coordinator, canvasContainer);
   touchHandler.bind();
 
   // 6. UI 事件绑定
-  // 点击页面任何地方首次激活 Web Audio 限制
+  // 点击/按键首次激活 Web Audio 上下文
   const activateAudio = () => {
     audioEngine.initContext();
     window.removeEventListener('click', activateAudio);
@@ -84,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 静音按钮
+  // 音效静音按钮
   if (uiManager.dom.btnMute) {
     uiManager.dom.btnMute.addEventListener('click', () => {
       const nextState = !preferenceService.soundEnabled;
@@ -94,6 +103,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (uiManager.dom.toggleSound) {
         uiManager.dom.toggleSound.checked = nextState;
       }
+    });
+  }
+
+  // v1.1 增补：BGM 静音按钮
+  if (uiManager.dom.btnBgm) {
+    uiManager.dom.btnBgm.addEventListener('click', () => {
+      coordinator.toggleBgm();
     });
   }
 
@@ -157,6 +173,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (uiManager.dom.toggleSound) {
         uiManager.dom.toggleSound.checked = preferenceService.soundEnabled;
       }
+      if (uiManager.dom.toggleBgm) {
+        uiManager.dom.toggleBgm.checked = preferenceService.bgmEnabled;
+      }
       uiManager.showSettingsModal();
     });
   }
@@ -183,7 +202,6 @@ document.addEventListener('DOMContentLoaded', () => {
     uiManager.dom.selectDifficulty.addEventListener('change', (e) => {
       const newDiff = e.target.value;
       preferenceService.setDifficulty(newDiff);
-      // 若处于待机，立即更新 coordinator 的会话难度
       if (coordinator.state === 'READY') {
         coordinator.init();
       }
@@ -196,6 +214,15 @@ document.addEventListener('DOMContentLoaded', () => {
       preferenceService.setSoundEnabled(enabled);
       audioEngine.setSoundEnabled(enabled);
       uiManager.updateMuteButton(enabled);
+    });
+  }
+
+  if (uiManager.dom.toggleBgm) {
+    uiManager.dom.toggleBgm.addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      preferenceService.setBgmEnabled(enabled);
+      audioEngine.setBgmEnabled(enabled);
+      uiManager.updateBgmButton(enabled);
     });
   }
 

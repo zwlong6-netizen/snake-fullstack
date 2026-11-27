@@ -1,31 +1,33 @@
+/* 赛博霓虹主题 Neon (v1.1 默认主打) */
+:root, [data-theme="neon"] {
+  --page-bg: #07090e;
+  --text-color: #e0f8ff;
+  --text-muted: #648299;
+  --panel-bg: rgba(13, 18, 31, 0.8);
+  --panel-border: rgba(0, 243, 255, 0.4);
+  --accent-color: #00f3ff;
+  --accent-glow: 0 0 15px rgba(0, 243, 255, 0.65);
+  --btn-bg: #141b2e;
+  --btn-border: rgba(0, 243, 255, 0.45);
+  --btn-hover-bg: #1c2642;
+  --canvas-bg: #0a0b12;
+  --canvas-border: rgba(0, 243, 255, 0.6);
+}
+
 /* 经典像素主题 Classic */
-:root, [data-theme="classic"] {
+[data-theme="classic"] {
   --page-bg: #0a0a0a;
   --text-color: #ffffff;
   --text-muted: #888888;
-  --panel-bg: #1e1e1e;
-  --panel-border: #333333;
+  --panel-bg: rgba(30, 30, 30, 0.85);
+  --panel-border: rgba(76, 175, 80, 0.4);
   --accent-color: #4CAF50;
+  --accent-glow: 0 0 12px rgba(76, 175, 80, 0.5);
   --btn-bg: #2a2a2a;
   --btn-border: #444444;
   --btn-hover-bg: #3a3a3a;
   --canvas-bg: #121212;
-  --canvas-border: #333333;
-}
-
-/* 赛博霓虹主题 Neon */
-[data-theme="neon"] {
-  --page-bg: #07090e;
-  --text-color: #e0f8ff;
-  --text-muted: #648299;
-  --panel-bg: #0d121f;
-  --panel-border: #00f3ff44;
-  --accent-color: #00f3ff;
-  --btn-bg: #141b2e;
-  --btn-border: #00f3ff66;
-  --btn-hover-bg: #1a2542;
-  --canvas-bg: #0d0f18;
-  --canvas-border: #00f3ff88;
+  --canvas-border: #4CAF50;
 }
 
 /* 复古掌机主题 Retro GameBoy */
@@ -33,9 +35,10 @@
   --page-bg: #748058;
   --text-color: #1f240a;
   --text-muted: #3d4619;
-  --panel-bg: #8b956d;
+  --panel-bg: rgba(139, 149, 109, 0.9);
   --panel-border: #3f471e;
   --accent-color: #1f240a;
+  --accent-glow: none;
   --btn-bg: #7e8961;
   --btn-border: #3f471e;
   --btn-hover-bg: #6f7b53;

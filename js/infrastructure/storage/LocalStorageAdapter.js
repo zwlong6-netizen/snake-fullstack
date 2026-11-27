@@ -1,22 +1,11 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/storage/LocalStorageAdapter.js
- * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 结构防御合并及降级保护
+ * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1 自动迁移与降级保护
  */
 import { InMemoryStorageAdapter } from './InMemoryStorageAdapter.js';
+import { STORAGE_KEYS, DEFAULT_PREFERENCES, SCHEMA_VERSION } from '../../common/Constants.js';
 
-export const STORAGE_KEYS = Object.freeze({
-  PREFERENCES: 'snake_game_v1_preferences',
-  LEADERBOARD: 'snake_game_v1_leaderboard',
-  HIGHSCORE:   'snake_game_v1_highscore'
-});
-
-export const DEFAULT_PREFERENCES = Object.freeze({
-  version: '1.0',
-  theme: 'classic',
-  difficulty: 'normal',
-  soundEnabled: true,
-  lastPlayerName: 'Player 1'
-});
+export { STORAGE_KEYS, DEFAULT_PREFERENCES };
 
 export class LocalStorageAdapter {
   /**
@@ -31,7 +20,6 @@ export class LocalStorageAdapter {
     } else {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
-          // 连通性测试，探测 Safari 无痕模式或配额限制
           const testKey = '__storage_probe__';
           window.localStorage.setItem(testKey, '1');
           window.localStorage.removeItem(testKey);
@@ -56,7 +44,7 @@ export class LocalStorageAdapter {
     try {
       return this._backend.getItem(key);
     } catch (e) {
-      console.warn(`[LocalStorageAdapter] 读取 key=${key} 失败，尝试降级读取`, e);
+      console.warn(`[LocalStorageAdapter] 读取 key=${key} 失败，降级读取`, e);
       return this._memoryFallback.getItem(key);
     }
   }
@@ -80,7 +68,7 @@ export class LocalStorageAdapter {
   }
 
   /**
-   * 读取偏好设置并校验防御合并
+   * 读取偏好设置，并执行 Schema 1.0 -> 1.1 自动无损升级
    * @returns {Object}
    */
   getPreferences() {
@@ -93,7 +81,22 @@ export class LocalStorageAdapter {
       if (typeof parsed !== 'object' || parsed === null) {
         return { ...DEFAULT_PREFERENCES };
       }
-      return Object.assign({}, DEFAULT_PREFERENCES, parsed);
+
+      let upgraded = false;
+      // 检查版本与 bgmEnabled 字段进行平滑升级
+      if (parsed.version !== SCHEMA_VERSION || typeof parsed.bgmEnabled === 'undefined') {
+        parsed.version = SCHEMA_VERSION;
+        if (typeof parsed.bgmEnabled === 'undefined') {
+          parsed.bgmEnabled = true;
+        }
+        upgraded = true;
+      }
+
+      const merged = Object.assign({}, DEFAULT_PREFERENCES, parsed);
+      if (upgraded) {
+        this.savePreferences(merged); // 自动无损持久化回写
+      }
+      return merged;
     } catch (e) {
       console.warn('[LocalStorageAdapter] 用户偏好 JSON 损坏，已重置为默认值', e);
       this.savePreferences(DEFAULT_PREFERENCES);
@@ -106,7 +109,7 @@ export class LocalStorageAdapter {
    * @param {Object} prefs 
    */
   savePreferences(prefs) {
-    const safePrefs = Object.assign({}, DEFAULT_PREFERENCES, prefs);
+    const safePrefs = Object.assign({}, DEFAULT_PREFERENCES, prefs, { version: SCHEMA_VERSION });
     this._safeSetRaw(STORAGE_KEYS.PREFERENCES, JSON.stringify(safePrefs));
   }
 
@@ -142,7 +145,6 @@ export class LocalStorageAdapter {
       if (!Array.isArray(parsed)) {
         return [];
       }
-      // 数据条目校验与过滤
       return parsed
         .filter(item => item && typeof item.score === 'number' && typeof item.playerName === 'string')
         .slice(0, 10);

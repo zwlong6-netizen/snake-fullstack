@@ -1,15 +1,19 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/audio/WebAudioEngine.js
- * @description: 基于浏览器原生 AudioContext 的振荡器 8-bit 音效合成引擎
+ * @description: Web Audio 统一音频引擎门面 (集成短促音效与 Lookahead 8-bit BGM)
  */
+import { BgmSynthesizer } from './BgmSynthesizer.js';
+
 export class WebAudioEngine {
   constructor() {
     this.ctx = null;
     this.soundEnabled = true;
+    this.bgmEnabled = true;
+    this.bgm = null;
   }
 
   /**
-   * 确保或激活 AudioContext（需在用户首次手势交互时触发）
+   * 确保或激活 AudioContext
    */
   initContext() {
     if (typeof window === 'undefined') return;
@@ -17,6 +21,12 @@ export class WebAudioEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        if (this.bgm) {
+          this.bgm.setContext(this.ctx);
+        } else {
+          this.bgm = new BgmSynthesizer(this.ctx);
+          this.bgm.setMuted(!this.bgmEnabled);
+        }
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -26,6 +36,44 @@ export class WebAudioEngine {
 
   setSoundEnabled(enabled) {
     this.soundEnabled = !!enabled;
+  }
+
+  setBgmEnabled(enabled) {
+    this.bgmEnabled = !!enabled;
+    if (this.bgm) {
+      this.bgm.setMuted(!this.bgmEnabled);
+    }
+  }
+
+  startBgm() {
+    this.initContext();
+    if (this.bgm) {
+      this.bgm.start();
+    }
+  }
+
+  pauseBgm() {
+    if (this.bgm) {
+      this.bgm.pause();
+    }
+  }
+
+  resumeBgm() {
+    if (this.bgm) {
+      this.bgm.resume();
+    }
+  }
+
+  stopBgm() {
+    if (this.bgm) {
+      this.bgm.stop();
+    }
+  }
+
+  triggerBgmGameOver() {
+    if (this.bgm) {
+      this.bgm.triggerGameOverDrop();
+    }
   }
 
   /**
@@ -53,9 +101,7 @@ export class WebAudioEngine {
 
       osc.start(now);
       osc.stop(now + 0.08);
-    } catch (e) {
-      // 容错防抛
-    }
+    } catch (e) {}
   }
 
   /**
@@ -83,9 +129,7 @@ export class WebAudioEngine {
 
       osc.start(now);
       osc.stop(now + 0.3);
-    } catch (e) {
-      // 容错防抛
-    }
+    } catch (e) {}
   }
 
   /**
@@ -112,9 +156,7 @@ export class WebAudioEngine {
 
       osc.start(now);
       osc.stop(now + 0.03);
-    } catch (e) {
-      // 容错防抛
-    }
+    } catch (e) {}
   }
 
   /**
@@ -147,8 +189,6 @@ export class WebAudioEngine {
         osc.start(startTime);
         osc.stop(startTime + stepDuration);
       });
-    } catch (e) {
-      // 容错防抛
-    }
+    } catch (e) {}
   }
 }

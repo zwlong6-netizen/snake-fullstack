@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/PreferenceService.js
- * @description: 用户偏好用例服务，负责主题、难度、音效等设置的获取与变更
+ * @description: 用户偏好用例服务 (支持 v1.1 BGM 控制)
  */
 export class PreferenceService {
   /**
@@ -16,7 +16,7 @@ export class PreferenceService {
   }
 
   get theme() {
-    return this._preferences.theme || 'classic';
+    return this._preferences.theme || 'neon';
   }
 
   get difficulty() {
@@ -27,14 +27,14 @@ export class PreferenceService {
     return this._preferences.soundEnabled !== false;
   }
 
+  get bgmEnabled() {
+    return this._preferences.bgmEnabled !== false;
+  }
+
   get lastPlayerName() {
     return this._preferences.lastPlayerName || 'Player 1';
   }
 
-  /**
-   * 更新主题
-   * @param {'classic'|'neon'|'retro'} themeName 
-   */
   setTheme(themeName) {
     const valid = ['classic', 'neon', 'retro'];
     if (valid.includes(themeName)) {
@@ -43,10 +43,6 @@ export class PreferenceService {
     }
   }
 
-  /**
-   * 更新难度
-   * @param {'easy'|'normal'|'hard'} difficulty 
-   */
   setDifficulty(difficulty) {
     const valid = ['easy', 'normal', 'hard'];
     if (valid.includes(difficulty)) {
@@ -55,19 +51,16 @@ export class PreferenceService {
     }
   }
 
-  /**
-   * 切换音效开关
-   * @param {boolean} enabled 
-   */
   setSoundEnabled(enabled) {
     this._preferences.soundEnabled = !!enabled;
     this._storage.savePreferences(this._preferences);
   }
 
-  /**
-   * 保存上次使用的昵称
-   * @param {string} name 
-   */
+  setBgmEnabled(enabled) {
+    this._preferences.bgmEnabled = !!enabled;
+    this._storage.savePreferences(this._preferences);
+  }
+
   setLastPlayerName(name) {
     if (typeof name === 'string' && name.trim()) {
       this._preferences.lastPlayerName = name.trim().slice(0, 12);

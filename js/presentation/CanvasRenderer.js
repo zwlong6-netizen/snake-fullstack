@@ -1,33 +1,39 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/CanvasRenderer.js
- * @description: Canvas 网格高频渲染引擎（支持双缓冲与 3 套主题调色方案）
+ * @description: Canvas 网格高频渲染引擎 (v1.1: 蛇身流光渐变、灵动方向眼、食物脉冲呼吸与粒子系统)
  */
 export const THEME_PALETTES = Object.freeze({
   classic: {
     bg: '#121212',
     grid: 'rgba(76, 175, 80, 0.08)',
     snakeHead: '#4CAF50',
-    snakeBody: '#81C784',
+    snakeHeadGlow: 'rgba(76, 175, 80, 0.5)',
+    snakeBodyStart: '#4CAF50',
+    snakeBodyEnd: '#81C784',
     snakeEye: '#ffffff',
     snakePupil: '#121212',
     food: '#F44336',
-    foodGlow: 'rgba(244, 67, 54, 0.4)'
+    foodGlow: 'rgba(244, 67, 54, 0.6)'
   },
   neon: {
-    bg: '#0d0f18',
-    grid: 'rgba(0, 243, 255, 0.08)',
+    bg: '#0a0b12',
+    grid: 'rgba(0, 243, 255, 0.07)',
     snakeHead: '#00f3ff',
-    snakeBody: '#00a8ff',
+    snakeHeadGlow: 'rgba(0, 243, 255, 0.85)',
+    snakeBodyStart: '#00f3ff',
+    snakeBodyEnd: '#b026ff',
     snakeEye: '#ffffff',
     snakePupil: '#0d0f18',
     food: '#ff0055',
-    foodGlow: 'rgba(255, 0, 85, 0.6)'
+    foodGlow: 'rgba(255, 0, 85, 0.85)'
   },
   retro: {
     bg: '#8b956d',
     grid: 'rgba(31, 36, 10, 0.12)',
     snakeHead: '#1f240a',
-    snakeBody: '#2d3510',
+    snakeHeadGlow: 'transparent',
+    snakeBodyStart: '#1f240a',
+    snakeBodyEnd: '#2d3510',
     snakeEye: '#8b956d',
     snakePupil: '#1f240a',
     food: '#0f1304',
@@ -38,15 +44,17 @@ export const THEME_PALETTES = Object.freeze({
 export class CanvasRenderer {
   /**
    * @param {HTMLCanvasElement} canvas 
-   * @param {string} [theme='classic']
+   * @param {string} [theme='neon']
+   * @param {Object} [particleSystem=null]
    */
-  constructor(canvas, theme = 'classic') {
+  constructor(canvas, theme = 'neon', particleSystem = null) {
     this.canvas = canvas;
     this.ctx = canvas ? canvas.getContext('2d') : null;
     this.gridWidth = 20;
     this.gridHeight = 20;
     this.cellSize = 30; // 600 / 20 = 30px
     this.theme = theme;
+    this.particles = particleSystem;
   }
 
   setTheme(themeName) {
@@ -55,22 +63,27 @@ export class CanvasRenderer {
     }
   }
 
+  setParticleSystem(particleSystem) {
+    this.particles = particleSystem;
+  }
+
   /**
    * 渲染当帧
    * @param {Object} session - GameSession
+   * @param {number} [timestamp=0]
    */
-  render(session) {
+  render(session, timestamp = performance.now()) {
     if (!this.ctx || !session) return;
 
-    const palette = THEME_PALETTES[this.theme] || THEME_PALETTES.classic;
+    const palette = THEME_PALETTES[this.theme] || THEME_PALETTES.neon;
     const width = this.canvas.width;
     const height = this.canvas.height;
 
-    // 1. 清空画布并绘制背景
+    // 1. 清空画布并绘制深空背景
     this.ctx.fillStyle = palette.bg;
     this.ctx.fillRect(0, 0, width, height);
 
-    // 2. 绘制微暗网格辅助线
+    // 2. 绘制微暗科技网格
     this.ctx.strokeStyle = palette.grid;
     this.ctx.lineWidth = 1;
     for (let x = 0; x <= width; x += this.cellSize) {
@@ -86,39 +99,59 @@ export class CanvasRenderer {
       this.ctx.stroke();
     }
 
-    // 3. 绘制食物
+    // 3. 绘制食物 (带有 1.5Hz 正弦呼吸脉冲光晕)
     if (session.food) {
-      this._renderFood(session.food, palette);
+      this._renderBreathingFood(session.food, palette, timestamp);
     }
 
-    // 4. 绘制蛇身
+    // 4. 绘制蛇身 (渐变流光 + 灵动朝向眼)
     if (session.snake) {
       this._renderSnake(session.snake, palette);
     }
+
+    // 5. 绘制上层粒子 (爆裂火花)
+    if (this.particles) {
+      this.particles.draw(this.ctx);
+    }
   }
 
-  _renderFood(food, palette) {
+  _renderBreathingFood(food, palette, now) {
     const px = food.x * this.cellSize;
     const py = food.y * this.cellSize;
-    const radius = this.cellSize / 2 - 2;
+    const baseRadius = this.cellSize / 2 - 3;
     const cx = px + this.cellSize / 2;
     const cy = py + this.cellSize / 2;
+
+    // 正弦波 1.5Hz 呼吸缩放 (周期约 666ms)
+    const pulse = Math.sin(now * 0.009); // [-1, 1]
+    const currentRadius = baseRadius + pulse * 1.5;
 
     this.ctx.save();
     if (palette.foodGlow !== 'transparent') {
       this.ctx.shadowColor = palette.foodGlow;
-      this.ctx.shadowBlur = 10;
+      this.ctx.shadowBlur = 12 + pulse * 4;
     }
 
     this.ctx.fillStyle = palette.food;
     this.ctx.beginPath();
-    this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    this.ctx.arc(cx, cy, Math.max(2, currentRadius), 0, Math.PI * 2);
     this.ctx.fill();
 
-    // 苹果高光微点
-    this.ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    // 脉冲光圈外晕 (经典与霓虹主题有效)
+    if (this.theme === 'neon' || this.theme === 'classic') {
+      this.ctx.strokeStyle = palette.food;
+      this.ctx.lineWidth = 1;
+      this.ctx.globalAlpha = 0.35 + pulse * 0.2;
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, currentRadius + 3, 0, Math.PI * 2);
+      this.ctx.stroke();
+    }
+
+    // 高光小白点
+    this.ctx.globalAlpha = 0.6;
+    this.ctx.fillStyle = '#ffffff';
     this.ctx.beginPath();
-    this.ctx.arc(cx - radius * 0.3, cy - radius * 0.3, radius * 0.25, 0, Math.PI * 2);
+    this.ctx.arc(cx - baseRadius * 0.3, cy - baseRadius * 0.3, baseRadius * 0.25, 0, Math.PI * 2);
     this.ctx.fill();
 
     this.ctx.restore();
@@ -127,24 +160,34 @@ export class CanvasRenderer {
   _renderSnake(snake, palette) {
     const segments = snake.segments;
     const head = snake.head;
+    const total = segments.length;
 
-    // 绘制蛇身身体（首节之后）
-    for (let i = 1; i < segments.length; i++) {
+    // 绘制蛇身 (身体节点按索引线性插值双色渐变)
+    for (let i = 1; i < total; i++) {
       const seg = segments[i];
       const px = seg.x * this.cellSize;
       const py = seg.y * this.cellSize;
       const pad = 1.5;
 
-      this.ctx.fillStyle = palette.snakeBody;
+      const t = (i - 1) / Math.max(1, total - 2); // 0.0 ~ 1.0
+      const bodyColor = this._interpolateColor(palette.snakeBodyStart, palette.snakeBodyEnd, t);
+
+      this.ctx.save();
+      if (this.theme === 'neon') {
+        this.ctx.shadowColor = bodyColor;
+        this.ctx.shadowBlur = 6;
+      }
+      this.ctx.fillStyle = bodyColor;
       this._roundRect(
         this.ctx,
         px + pad,
         py + pad,
         this.cellSize - pad * 2,
         this.cellSize - pad * 2,
-        4
+        5
       );
       this.ctx.fill();
+      this.ctx.restore();
     }
 
     // 绘制蛇头
@@ -154,9 +197,9 @@ export class CanvasRenderer {
       const pad = 1;
 
       this.ctx.save();
-      if (this.theme === 'neon') {
-        this.ctx.shadowColor = palette.snakeHead;
-        this.ctx.shadowBlur = 8;
+      if (palette.snakeHeadGlow !== 'transparent') {
+        this.ctx.shadowColor = palette.snakeHeadGlow;
+        this.ctx.shadowBlur = 12;
       }
       this.ctx.fillStyle = palette.snakeHead;
       this._roundRect(
@@ -170,7 +213,7 @@ export class CanvasRenderer {
       this.ctx.fill();
       this.ctx.restore();
 
-      // 绘制蛇头眼睛（根据前进方向确定眼位）
+      // 绘制灵动朝向双眼
       this._renderEyes(head, snake.currentDirection, palette);
     }
   }
@@ -179,25 +222,26 @@ export class CanvasRenderer {
     const hx = head.x * this.cellSize;
     const hy = head.y * this.cellSize;
     const size = this.cellSize;
-    const eyeRadius = 3;
-    const pupilRadius = 1.5;
+    const eyeRadius = 3.2;
+    const pupilRadius = 1.6;
 
     let eye1X, eye1Y, eye2X, eye2Y;
     let pupilOffX = 0, pupilOffY = 0;
 
-    if (direction.name === 'UP') {
+    const dirName = direction ? direction.name : 'RIGHT';
+    if (dirName === 'UP') {
       eye1X = hx + size * 0.28;
       eye1Y = hy + size * 0.28;
       eye2X = hx + size * 0.72;
       eye2Y = hy + size * 0.28;
       pupilOffY = -1;
-    } else if (direction.name === 'DOWN') {
+    } else if (dirName === 'DOWN') {
       eye1X = hx + size * 0.28;
       eye1Y = hy + size * 0.72;
       eye2X = hx + size * 0.72;
       eye2Y = hy + size * 0.72;
       pupilOffY = 1;
-    } else if (direction.name === 'LEFT') {
+    } else if (dirName === 'LEFT') {
       eye1X = hx + size * 0.28;
       eye1Y = hy + size * 0.28;
       eye2X = hx + size * 0.28;
@@ -211,7 +255,8 @@ export class CanvasRenderer {
       pupilOffX = 1;
     }
 
-    // 眼白
+    // 眼白 (带微外发光)
+    this.ctx.save();
     this.ctx.fillStyle = palette.snakeEye;
     this.ctx.beginPath();
     this.ctx.arc(eye1X, eye1Y, eyeRadius, 0, Math.PI * 2);
@@ -224,6 +269,24 @@ export class CanvasRenderer {
     this.ctx.arc(eye1X + pupilOffX, eye1Y + pupilOffY, pupilRadius, 0, Math.PI * 2);
     this.ctx.arc(eye2X + pupilOffX, eye2Y + pupilOffY, pupilRadius, 0, Math.PI * 2);
     this.ctx.fill();
+    this.ctx.restore();
+  }
+
+  _interpolateColor(c1, c2, factor) {
+    if (c1 === c2 || !c1.startsWith('#') || !c2.startsWith('#')) return c1;
+    const r1 = parseInt(c1.substr(1, 2), 16);
+    const g1 = parseInt(c1.substr(3, 2), 16);
+    const b1 = parseInt(c1.substr(5, 2), 16);
+
+    const r2 = parseInt(c2.substr(1, 2), 16);
+    const g2 = parseInt(c2.substr(3, 2), 16);
+    const b2 = parseInt(c2.substr(5, 2), 16);
+
+    const r = Math.round(r1 + (r2 - r1) * factor);
+    const g = Math.round(g1 + (g2 - g1) * factor);
+    const b = Math.round(b1 + (b2 - b1) * factor);
+
+    return `rgb(${r}, ${g}, ${b})`;
   }
 
   _roundRect(ctx, x, y, width, height, radius) {

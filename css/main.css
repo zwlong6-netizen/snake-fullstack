@@ -1,7 +1,17 @@
 :root {
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --transition-fast: 0.15s ease;
-  --border-radius: 8px;
+  --border-radius: 10px;
+
+  /* 核心赛博深空与机甲参数 */
+  --bg-deep-space: #07090e;
+  --panel-bg: rgba(13, 18, 31, 0.75);
+  --panel-border: rgba(0, 243, 255, 0.35);
+  --panel-blur: blur(14px);
+  --accent-color: #00f3ff;
+  --accent-glow: 0 0 15px rgba(0, 243, 255, 0.6);
+  --danger-color: #ff0055;
+  --danger-glow: 0 0 15px rgba(255, 0, 85, 0.7);
 }
 
 * {
@@ -14,14 +24,37 @@
 
 body {
   font-family: var(--font-family);
-  background-color: var(--page-bg, #0a0a0a);
-  color: var(--text-color, #ffffff);
+  background-color: var(--page-bg, #07090e);
+  color: var(--text-color, #e0f8ff);
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
   overflow-x: hidden;
   padding: 16px;
+  position: relative;
+}
+
+/* 深空网格微呼吸背景效果 */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-image: 
+    linear-gradient(rgba(0, 243, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 243, 255, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: -1;
+  animation: gridBreathe 8s ease-in-out infinite alternate;
+}
+
+@keyframes gridBreathe {
+  0% { opacity: 0.35; transform: scale(1.0); }
+  100% { opacity: 0.75; transform: scale(1.02); }
 }
 
 #app-container {
@@ -33,17 +66,24 @@ body {
   gap: 16px;
 }
 
-/* 顶部控制与看板 */
+/* 顶部控制与看板 (赛博毛玻璃拟态 + 切角) */
 #top-header {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--panel-bg, #1e1e1e);
+  background: var(--panel-bg);
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
   padding: 12px 18px;
-  border-radius: var(--border-radius);
-  border: 1px solid var(--panel-border, #333333);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(0, 243, 255, 0.1);
+  clip-path: polygon(
+    0 8px, 8px 0,
+    calc(100% - 8px) 0, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 8px) 100%,
+    8px 100%, 0 calc(100% - 8px)
+  );
 }
 
 .scoreboard {
@@ -59,15 +99,27 @@ body {
 .score-box .label {
   font-size: 11px;
   text-transform: uppercase;
-  color: var(--text-muted, #888888);
-  letter-spacing: 0.5px;
+  color: var(--text-muted, #648299);
+  letter-spacing: 0.8px;
 }
 
 .score-box .value {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--accent-color, #4CAF50);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--accent-color, #00f3ff);
+  text-shadow: var(--accent-glow);
   font-variant-numeric: tabular-nums;
+  transition: transform 0.1s ease;
+}
+
+.score-bump {
+  animation: scoreBumpAnim 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes scoreBumpAnim {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); color: #fff; }
+  100% { transform: scale(1); }
 }
 
 .header-actions {
@@ -75,29 +127,31 @@ body {
   gap: 8px;
 }
 
-/* 按钮通用 */
+/* 按钮通用 (发光边框 + 微回弹) */
 .btn {
-  background: var(--btn-bg, #2a2a2a);
-  color: var(--text-color, #ffffff);
-  border: 1px solid var(--btn-border, #444444);
+  background: var(--btn-bg, #141b2e);
+  color: var(--text-color, #e0f8ff);
+  border: 1px solid var(--btn-border, rgba(0, 243, 255, 0.4));
   padding: 8px 14px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 6px;
   cursor: pointer;
   transition: all var(--transition-fast);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .btn:hover {
-  background: var(--btn-hover-bg, #3a3a3a);
-  border-color: var(--accent-color, #4CAF50);
+  background: var(--btn-hover-bg, #1a2542);
+  border-color: var(--accent-color, #00f3ff);
+  box-shadow: var(--accent-glow);
 }
 
 .btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .btn-icon {
@@ -106,23 +160,26 @@ body {
 }
 
 .btn-primary {
-  background: var(--accent-color, #4CAF50);
-  color: #ffffff;
-  border-color: var(--accent-color, #4CAF50);
+  background: var(--accent-color, #00f3ff);
+  color: #07090e;
+  border-color: var(--accent-color, #00f3ff);
+  box-shadow: var(--accent-glow);
 }
 
 .btn-primary:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.15);
+  box-shadow: 0 0 20px rgba(0, 243, 255, 0.8);
 }
 
 .btn-danger {
-  background: #d32f2f;
+  background: var(--danger-color, #ff0055);
   color: #ffffff;
-  border-color: #d32f2f;
+  border-color: var(--danger-color, #ff0055);
+  box-shadow: var(--danger-glow);
 }
 
 .btn-danger:hover {
-  background: #f44336;
+  filter: brightness(1.2);
 }
 
 /* 游戏画布视口 */
@@ -130,11 +187,12 @@ body {
   position: relative;
   width: min(90vw, 560px);
   aspect-ratio: 1 / 1;
-  background-color: var(--canvas-bg, #121212);
-  border: 2px solid var(--canvas-border, #333333);
+  background-color: var(--canvas-bg, #0d0f18);
+  border: 2px solid var(--canvas-border, rgba(0, 243, 255, 0.5));
   border-radius: var(--border-radius);
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 243, 255, 0.2);
+  will-change: transform;
 }
 
 #game-canvas {
@@ -150,8 +208,9 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
+  background: rgba(7, 9, 14, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -163,32 +222,34 @@ body {
 }
 
 .overlay h2 {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: var(--accent-color, #00f3ff);
+  text-shadow: var(--accent-glow);
 }
 
 .overlay p {
   font-size: 14px;
-  color: #cccccc;
+  color: #b0c4de;
 }
 
 /* 快捷键提示条 */
 #shortcuts-bar {
   display: flex;
-  gap: 16px;
+  gap: 14px;
   font-size: 12px;
-  color: var(--text-muted, #777777);
+  color: var(--text-muted, #648299);
   flex-wrap: wrap;
   justify-content: center;
 }
 
 .shortcut-item kbd {
-  background: #222222;
-  border: 1px solid #444444;
+  background: rgba(20, 27, 46, 0.8);
+  border: 1px solid rgba(0, 243, 255, 0.3);
   padding: 2px 6px;
   border-radius: 4px;
-  color: #eeeeee;
+  color: #e0f8ff;
   font-size: 11px;
 }
 
@@ -199,8 +260,9 @@ body {
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -209,16 +271,22 @@ body {
 }
 
 .modal-content {
-  background: var(--panel-bg, #1e1e1e);
-  border: 1px solid var(--panel-border, #444444);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
   border-radius: 12px;
   width: 100%;
   max-width: 440px;
   padding: 24px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7), var(--accent-glow);
   display: flex;
   flex-direction: column;
   gap: 16px;
+  clip-path: polygon(
+    0 10px, 10px 0,
+    calc(100% - 10px) 0, 100% 10px,
+    100% calc(100% - 10px), calc(100% - 10px) 100%,
+    10px 100%, 0 calc(100% - 10px)
+  );
 }
 
 .modal-header {
@@ -229,16 +297,18 @@ body {
 
 .modal-header h3 {
   font-size: 20px;
-  font-weight: 700;
-  color: var(--accent-color, #4CAF50);
+  font-weight: 800;
+  color: var(--accent-color, #00f3ff);
+  text-shadow: var(--accent-glow);
 }
 
 .close-btn {
   background: transparent;
   border: none;
-  font-size: 20px;
-  color: #888888;
+  font-size: 24px;
+  color: #648299;
   cursor: pointer;
+  line-height: 1;
 }
 
 .close-btn:hover {
@@ -260,22 +330,24 @@ body {
 
 /* 结算面板内部 */
 .settlement-score-box {
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.35);
   padding: 16px;
   border-radius: 8px;
+  border: 1px solid rgba(0, 243, 255, 0.15);
   text-align: center;
 }
 
 .settlement-score-box .score-title {
   font-size: 13px;
-  color: #aaaaaa;
+  color: #8da4b8;
   margin-bottom: 4px;
 }
 
 .settlement-score-box .final-num {
-  font-size: 38px;
-  font-weight: 800;
-  color: var(--accent-color, #4CAF50);
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--accent-color, #00f3ff);
+  text-shadow: var(--accent-glow);
 }
 
 .rank-form {
@@ -286,12 +358,12 @@ body {
 
 .rank-form label {
   font-size: 13px;
-  color: #dddddd;
+  color: #cbe3f0;
 }
 
 .input-text {
-  background: #111111;
-  border: 1px solid #444444;
+  background: #090c14;
+  border: 1px solid var(--panel-border);
   border-radius: 6px;
   padding: 10px 12px;
   color: #ffffff;
@@ -300,7 +372,8 @@ body {
 }
 
 .input-text:focus {
-  border-color: var(--accent-color, #4CAF50);
+  border-color: var(--accent-color, #00f3ff);
+  box-shadow: var(--accent-glow);
 }
 
 /* 排行榜列表 */
@@ -317,15 +390,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 243, 255, 0.05);
+  border: 1px solid rgba(0, 243, 255, 0.15);
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
 }
 
 .leaderboard-item .rank-num {
-  font-weight: 700;
-  color: var(--accent-color, #4CAF50);
+  font-weight: 800;
+  color: var(--accent-color, #00f3ff);
   width: 32px;
 }
 
@@ -340,22 +414,22 @@ body {
 
 .leaderboard-item .difficulty-tag {
   font-size: 10px;
-  background: #333333;
+  background: rgba(0, 243, 255, 0.15);
   padding: 2px 6px;
   border-radius: 4px;
   margin-right: 12px;
-  color: #bbbbbb;
+  color: #8da4b8;
 }
 
 .leaderboard-item .score-num {
-  font-weight: 700;
+  font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
 .leaderboard-empty {
   text-align: center;
-  color: #888888;
+  color: #648299;
   padding: 32px 0;
   font-size: 14px;
 }
@@ -365,18 +439,23 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.setting-row:last-child {
+  border-bottom: none;
 }
 
 .setting-row label {
   font-size: 14px;
-  color: #dddddd;
+  color: #cbe3f0;
 }
 
 .select-ctrl {
-  background: #111111;
+  background: #090c14;
   color: #ffffff;
-  border: 1px solid #444444;
+  border: 1px solid var(--panel-border);
   border-radius: 6px;
   padding: 6px 10px;
   font-size: 14px;
@@ -387,6 +466,7 @@ body {
   width: 18px;
   height: 18px;
   cursor: pointer;
+  accent-color: var(--accent-color, #00f3ff);
 }
 
 /* 隐藏类 */

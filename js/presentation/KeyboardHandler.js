@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/KeyboardHandler.js
- * @description: 键盘按键捕获与交互处理器
+ * @description: 键盘按键捕获与交互处理器 (v1.1: 增补 M 键快捷切换 BGM)
  */
 import { Direction } from '../domain/models/Direction.js';
 
@@ -27,14 +27,12 @@ export class KeyboardHandler {
   }
 
   _onKeyDown(e) {
-    // 弹窗输入框获得焦点时不拦截按键
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
       return;
     }
 
     const key = e.code || e.key;
 
-    // 方向键映射
     switch (key) {
       case 'ArrowUp':
       case 'KeyW':
@@ -98,6 +96,14 @@ export class KeyboardHandler {
       case 'R':
         e.preventDefault();
         this.coordinator.restart();
+        break;
+
+      // v1.1 增补：M 键快捷切换 BGM 静音
+      case 'KeyM':
+      case 'm':
+      case 'M':
+        e.preventDefault();
+        this.coordinator.toggleBgm();
         break;
 
       default:
