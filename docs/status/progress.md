@@ -724,3 +724,19 @@
   version: "v1.2.0"
   status: Done
   note: 贪吃蛇网站 v1.2（昼夜双主题与特殊道具玩法）正式交付发布。
+
+- id: evt-20261127-067
+  timestamp: 2026-11-27T23:22:15+08:00
+  type: defect-discovered
+  actor: pm
+  severity: blocker
+  note: 老板反馈本地双击点击无响应。排查根因为 build.js 在构建 standalone 时正则未匹配，导致 HTML 仍试图外部引入 bundle.js 而非全量内联，受到本地文件同源拦截。
+
+- id: evt-20261127-068
+  timestamp: 2026-11-27T23:22:20+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-fix-standalone-inline.md
+  task-id: "TASK-20261127-022"
+  note: 派发紧急修复任务给开发工程师（关羽），要求将所有 JS 彻底纯内联进单个 HTML，零外链依赖。

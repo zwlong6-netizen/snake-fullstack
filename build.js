@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/build.js
- * @description: 零外部依赖的轻量打包脚本，将所有 ES 模块与 CSS 内联打包为单文件 standalone HTML，
+ * @description: 零外部依赖的轻量打包脚本，将所有 ES 模块与 CSS 内联打包为真正的 100% 纯自包含 standalone HTML，
  *               同时生成根目录 bundle.js 与升级 index.html 自动探测降级运行，确保 file:/// 本地双击 100% 可玩。
  */
 import fs from 'fs';
@@ -11,7 +11,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 function getBundleScript() {
-  // 按照依赖拓扑顺序读取并组装模块代码
   const files = [
     // 1. 常量
     'js/common/Constants.js',
@@ -52,13 +51,9 @@ function getBundleScript() {
     let content = fs.readFileSync(fullPath, 'utf-8');
 
     // 清洗 ES module 的 import / export 语法，使之在单个 IIFE 作用域下无缝运行
-    // 1. 移除 import 语句
     content = content.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];?/gm, '');
-    // 2. 替换 export class / export function / export const / export let
     content = content.replace(/^export\s+(class|function|const|let|var)\s+/gm, '$1 ');
-    // 3. 替换 export { ... }
     content = content.replace(/^export\s*\{[\s\S]*?\};?/gm, '');
-    // 4. 替换 export default
     content = content.replace(/^export\s+default\s+/gm, '');
 
     bundledCode += `// >>>>> File: ${relPath} >>>>>\n`;
@@ -70,7 +65,7 @@ function getBundleScript() {
 }
 
 function build() {
-  console.log('▶ [Build] 开始构建离线单文件与 bundle.js...');
+  console.log('▶ [Build] 开始构建纯内联独立单文件与 bundle.js...');
 
   const bundleJs = getBundleScript();
 
@@ -79,14 +74,14 @@ function build() {
   fs.writeFileSync(bundlePath, bundleJs, 'utf-8');
   console.log('  ✓ 写入 bundle.js 成功');
 
-  // 2. 读取 CSS 资源并生成内联独立单文件 snake-standalone.html
+  // 2. 读取 CSS 资源
   const cssThemes = fs.readFileSync(path.join(__dirname, 'css/themes.css'), 'utf-8');
   const cssMain = fs.readFileSync(path.join(__dirname, 'css/main.css'), 'utf-8');
   const cssResponsive = fs.readFileSync(path.join(__dirname, 'css/responsive.css'), 'utf-8');
 
-  let htmlContent = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+  // 3. 构建 100% 纯自包含单文件 (snake-standalone.html / dist/index.html)
+  let rawHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
 
-  // 将 CSS 替换为 inline style
   const inlineStyles = `
   <style>
     /* Inlined themes.css */
@@ -97,37 +92,48 @@ function build() {
     ${cssResponsive}
   </style>`;
 
-  htmlContent = htmlContent.replace(/<link rel="stylesheet" href="css\/themes\.css">[\s\S]*?<link rel="stylesheet" href="css\/responsive\.css">/, inlineStyles);
+  // 3.1 替换所有外部 CSS link 为纯内联样式
+  rawHtml = rawHtml.replace(
+    /<link\s+rel="stylesheet"\s+href="css\/themes\.css">[\s\S]*?<link\s+rel="stylesheet"\s+href="css\/responsive\.css">/i,
+    inlineStyles
+  );
 
-  // 将 script 替换为内联 bundle 脚本
-  const inlineScript = `
+  // 3.2 找到 </body> 闭合标签前的所有脚本，彻底替换为纯内联 JavaScript 引擎代码！
+  const pureInlineScript = `
+  <!-- 100% 纯自包含离线运行脚本 (零外部依赖，本地双击 100% 顺畅游玩) -->
   <script>
 ${bundleJs}
   </script>`;
 
-  const standaloneHtml = htmlContent.replace(/<script type="module" src="js\/main\.js"><\/script>/, inlineScript);
+  // 严格从最后一个 <script> 到 </body> 之间替换
+  const lastScriptIdx = rawHtml.lastIndexOf('<script');
+  const bodyCloseIdx = rawHtml.lastIndexOf('</body>');
+  if (lastScriptIdx !== -1 && bodyCloseIdx !== -1 && bodyCloseIdx > lastScriptIdx) {
+    rawHtml = rawHtml.slice(0, lastScriptIdx) + pureInlineScript + '\n' + rawHtml.slice(bodyCloseIdx);
+  }
 
-  // 3. 产出 snake-standalone.html 与 dist/index.html
   const standalonePath = path.join(__dirname, 'snake-standalone.html');
-  fs.writeFileSync(standalonePath, standaloneHtml, 'utf-8');
-  console.log('  ✓ 写入 snake-standalone.html (完全自包含单文件，本地双击直开)');
+  fs.writeFileSync(standalonePath, rawHtml, 'utf-8');
+  console.log('  ✓ 写入 snake-standalone.html (真正 100% 纯内联自包含单文件，本地双击秒开)');
 
   const distDir = path.join(__dirname, 'dist');
   if (!fs.existsSync(distDir)) {
     fs.mkdirSync(distDir, { recursive: true });
   }
-  fs.writeFileSync(path.join(distDir, 'index.html'), standaloneHtml, 'utf-8');
+  fs.writeFileSync(path.join(distDir, 'index.html'), rawHtml, 'utf-8');
   console.log('  ✓ 写入 dist/index.html');
 
-  // 4. 优化 index.html：同时支持本地 file:/// 协议与 http 服务器托管协议自动兼容降级
-  // 如果是 file:/// 协议打开，自动回退加载 bundle.js，避免 origin=null 导致模块加载受阻
+  // 4. 优化 index.html 主入口
   const hybridScriptTag = `
   <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
   <script>
     if (window.location.protocol === 'file:') {
-      // 本地双击 file:/// 协议：加载非 module 的打包 bundle.js，彻底规避 CORS/null origin 限制
+      // 本地双击 file:/// 协议：尝试加载 bundle.js，如遇浏览器同源限制可直接使用 snake-standalone.html
       const s = document.createElement('script');
       s.src = 'bundle.js';
+      s.onerror = function() {
+        console.warn('本地跨文件加载受阻，推荐直接打开 snake-standalone.html 畅玩');
+      };
       document.head.appendChild(s);
     } else {
       // 现代静态托管服务器：直接使用原生 ES Modules
@@ -138,13 +144,17 @@ ${bundleJs}
     }
   </script>`;
 
-  const updatedIndexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8')
-    .replace(/<script type="module" src="js\/main\.js"><\/script>/, hybridScriptTag.trim());
+  let indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+  // 替换 index.html 最后一个 script 块
+  const idxLastScript = indexHtml.lastIndexOf('<script');
+  const idxBodyClose = indexHtml.lastIndexOf('</body>');
+  if (idxLastScript !== -1 && idxBodyClose !== -1 && idxBodyClose > idxLastScript) {
+    indexHtml = indexHtml.slice(0, idxLastScript) + hybridScriptTag.trim() + '\n' + indexHtml.slice(idxBodyClose);
+    fs.writeFileSync(path.join(__dirname, 'index.html'), indexHtml, 'utf-8');
+  }
+  console.log('  ✓ 更新 index.html 智能双模加载器');
 
-  fs.writeFileSync(path.join(__dirname, 'index.html'), updatedIndexHtml, 'utf-8');
-  console.log('  ✓ 更新 index.html：支持本地双击 (file:///) 与静态服务双模式智能自适应');
-
-  console.log('✔ [Build] 打包构建全部完成！\n');
+  console.log('✔ [Build] 纯内联打包构建全部完成！\n');
 }
 
 build();
