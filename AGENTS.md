@@ -5,23 +5,25 @@
 
 ---
 
-## 一、分支隔离与特性研发流程（Git Branching & Isolation 铁律）
+## 一、月度版本分支与研发迭代铁律（Monthly Release Workflow）
 
-**严禁在 `main` 主干分支上直接堆叠或修改代码！** 任何开发任务必须执行以下标准化闭环：
+本项目严格执行**“月度版本专属分支（命名规范：`dev_YYYYMM_A`）”**管理模式：
 
-1. **接单前置检出特性分支**：
-   - 收到研发需求后，Master **第一件事**必须基于最新主干创建特性分支：
+1. **每月只创一个版本大分支**：
+   - 每月月初，Master 基于最新的 `main` 创建当月专属版本分支：
      ```bash
-     git checkout main && git pull (如有远程)
-     git checkout -b feature/<feature-name> # 或 fix/<bug-name>
+     git checkout main && git pull origin main
+     git checkout -b dev_YYYYMM_A # 例如当月专属分支：dev_202611_A
+     git push -u origin dev_YYYYMM_A
      ```
-   - 在多 Agent 并行或隔离场景下，使用 `git worktree` 或子 Agent 独立沙箱工作区，保持主干不受污染。
-2. **分支内专岗流水线**：
-   - 周瑜出方案 ➔ 关羽开发与自测 ➔ 陆逊审查 ➔ 赵云红队与集成测试。
-3. **机器验票合流（Merge to Main）**：
-   - 全栈单元测试（前端 + 后端）必须 100% PASS，Exit Code 必须为 0；
-   - 必须通过标准的非快进合并（`git merge --no-ff feature/...`）或 Pull Request 方式合入 `main`；
-   - 废弃的本地临时 worktree/分支及时清理。
+2. **当月所有需求统一汇总至该分支**：
+   - 当月无论提出多少个需求（需求 1、需求 2、需求 3...），子 Agent 在本地沙箱完成研发并跑通全栈自动化测试后，**全部统一提交并推送到当月唯一的 `dev_YYYYMM_A` 分支**；
+   - 远程仓库除 `main` 外，**当月仅保留这一个版本大分支**，严禁在远程创建碎片化特性分支。
+3. **月底封版与 PR 合流**：
+   - 每月月底，当月全部需求综合验收通过后，统一发起当月发版 PR：
+     **`dev_YYYYMM_A` ➔ 合并到 ➔ `main`**；
+   - PR 审核通过并合并后，打上正式版本 Tag（如 `v2.1.0`）；
+   - 次月开启新月份分支（如 `dev_202612_A`），周而复始。
 
 ---
 
