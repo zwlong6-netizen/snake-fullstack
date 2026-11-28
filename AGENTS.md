@@ -7,23 +7,23 @@
 
 ## 一、月度版本分支与研发迭代铁律（Monthly Release Workflow）
 
-本项目严格执行**“月度版本专属分支（Monthly Release Branch）”**管理模式：
+本项目严格执行**“月度版本专属分支（命名规范：`dev_YYYYMM_A`）”**管理模式：
 
 1. **每月只创一个版本大分支**：
    - 每月月初，Master 基于最新的 `main` 创建当月专属版本分支：
      ```bash
      git checkout main && git pull origin main
-     git checkout -b release/YYYY.MM # 例如 release/2026.11
-     git push -u origin release/YYYY.MM
+     git checkout -b dev_YYYYMM_A # 例如当月专属分支：dev_202611_A
+     git push -u origin dev_YYYYMM_A
      ```
 2. **当月所有需求统一汇总至该分支**：
-   - 当月无论提出多少个需求（需求 1、需求 2、需求 3...），子 Agent 在本地沙箱完成研发并跑通全栈自动化测试后，**全部统一提交并推送到当月唯一的 `release/YYYY.MM` 分支**；
+   - 当月无论提出多少个需求（需求 1、需求 2、需求 3...），子 Agent 在本地沙箱完成研发并跑通全栈自动化测试后，**全部统一提交并推送到当月唯一的 `dev_YYYYMM_A` 分支**；
    - 远程仓库除 `main` 外，**当月仅保留这一个版本大分支**，严禁在远程创建碎片化特性分支。
 3. **月底封版与 PR 合流**：
    - 每月月底，当月全部需求综合验收通过后，统一发起当月发版 PR：
-     **`release/YYYY.MM` ➔ 合并到 ➔ `main`**；
+     **`dev_YYYYMM_A` ➔ 合并到 ➔ `main`**；
    - PR 审核通过并合并后，打上正式版本 Tag（如 `v2.1.0`）；
-   - 次月开启新月份分支，周而复始。
+   - 次月开启新月份分支（如 `dev_202612_A`），周而复始。
 
 ---
 
