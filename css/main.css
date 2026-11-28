@@ -623,3 +623,190 @@ body::before {
   color: #a0aec0;
   margin-top: 2px;
 }
+
+/* ====================================================
+   v2.0: Roguelike HUD, EXP Bar, Skill Tray & Cards Modal
+==================================================== */
+#roguelike-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 6px 0 10px 0;
+  padding: 6px 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.exp-hud-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.exp-level-badge {
+  font-weight: 900;
+  font-size: 0.85rem;
+  color: #ffd700;
+  background: rgba(255, 215, 0, 0.15);
+  border: 1px solid rgba(255, 215, 0, 0.4);
+  padding: 2px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.exp-track {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.exp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00f3ff, #00ff88);
+  border-radius: 4px;
+  transition: width 0.3s ease-out;
+  box-shadow: 0 0 8px rgba(0, 243, 255, 0.6);
+}
+
+.exp-val {
+  font-size: 0.75rem;
+  color: #a0aec0;
+  min-width: 90px;
+  text-align: right;
+  font-family: monospace;
+}
+
+.hud-skill-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-skill-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 243, 255, 0.1);
+  border: 1px solid rgba(0, 243, 255, 0.3);
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: #00f3ff;
+  cursor: help;
+}
+
+/* Roguelike 3选1卡牌弹窗 */
+.modal-roguelike {
+  max-width: 720px;
+  background: rgba(14, 18, 28, 0.98);
+  border: 1px solid rgba(0, 243, 255, 0.5);
+  box-shadow: 0 0 35px rgba(0, 243, 255, 0.25), 0 20px 40px rgba(0, 0, 0, 0.8);
+  text-align: center;
+}
+
+.rogue-header {
+  margin-bottom: 20px;
+}
+
+.rogue-tag {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #ffd700;
+  letter-spacing: 2px;
+  margin-bottom: 4px;
+}
+
+.rogue-header h2 {
+  font-size: 1.6rem;
+  margin: 0;
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+}
+
+.rogue-sub {
+  font-size: 0.85rem;
+  color: #a0aec0;
+  margin-top: 4px;
+}
+
+.rogue-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.rogue-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: all 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  cursor: pointer;
+}
+
+.rogue-card:hover {
+  transform: translateY(-6px);
+  border-color: #00f3ff;
+  background: rgba(0, 243, 255, 0.08);
+  box-shadow: 0 10px 25px rgba(0, 243, 255, 0.25);
+}
+
+.card-key-tag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: #ffd700;
+  background: rgba(255, 215, 0, 0.15);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.card-icon {
+  font-size: 2.6rem;
+  margin: 8px 0;
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.card-type-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #00f3ff;
+  background: rgba(0, 243, 255, 0.15);
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin: 6px 0 10px 0;
+}
+
+.card-desc {
+  font-size: 0.8rem;
+  color: #a0aec0;
+  line-height: 1.4;
+  flex: 1;
+  margin-bottom: 14px;
+}
+
+.card-select-btn {
+  width: 100%;
+  padding: 8px 0;
+  font-size: 0.85rem;
+}

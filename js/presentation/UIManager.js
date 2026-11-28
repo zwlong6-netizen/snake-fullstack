@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制 (v1.3: 穿墙状态Badge、Combo HUD、成就解锁Toast、成就看板Modal)
+ * @description: DOM 界面管理与控制 (v2.0: Roguelike 3选1卡牌弹窗、EXP 经验条与技能 HUD 联动)
  */
 export class UIManager {
   constructor() {
@@ -53,13 +53,23 @@ export class UIManager {
       achievementsList: document.getElementById('achievements-list'),
       btnCloseAchievements: document.getElementById('btn-close-achievements'),
 
-      // v1.3: 连击与状态 HUD
+      // 连击与状态 HUD
       hudPortalBadge: document.getElementById('hud-portal-badge'),
       hudComboBadge: document.getElementById('hud-combo-badge'),
       achievementToast: document.getElementById('achievement-toast'),
       toastTitle: document.getElementById('toast-title'),
       toastDesc: document.getElementById('toast-desc'),
-      toastIcon: document.getElementById('toast-icon')
+      toastIcon: document.getElementById('toast-icon'),
+
+      // ==========================================
+      // v2.0 Roguelike UI 元素
+      // ==========================================
+      expBarFill: document.getElementById('exp-bar-fill'),
+      expLevelText: document.getElementById('exp-level-text'),
+      expValueText: document.getElementById('exp-value-text'),
+      skillTray: document.getElementById('hud-skill-tray'),
+      roguelikeModal: document.getElementById('roguelike-modal'),
+      roguelikeCardsContainer: document.getElementById('roguelike-cards-container')
     };
   }
 
@@ -127,9 +137,85 @@ export class UIManager {
   }
 
   /**
-   * 弹出成就解锁 Toast 通知
-   * @param {Object} definition 
+   * v2.0: 更新 EXP 经验进度条与等级
+   * @param {Object} expState 
    */
+  updateExpHUD(expState) {
+    if (!expState) return;
+    if (this.dom.expLevelText) {
+      this.dom.expLevelText.textContent = `Lv.${expState.level}`;
+    }
+    if (this.dom.expBarFill) {
+      const pct = Math.floor(expState.progressRatio * 100);
+      this.dom.expBarFill.style.width = `${pct}%`;
+    }
+    if (this.dom.expValueText) {
+      this.dom.expValueText.textContent = `${expState.currentExp} / ${expState.targetExp} EXP`;
+    }
+  }
+
+  /**
+   * v2.0: 更新已装备战术技能栏
+   * @param {Set<string>|Array<string>} acquiredSkillIds 
+   * @param {Array<Object>} allSkills 
+   */
+  updateSkillTray(acquiredSkillIds, allSkills = []) {
+    if (!this.dom.skillTray) return;
+    this.dom.skillTray.innerHTML = '';
+    const ids = Array.from(acquiredSkillIds || []);
+    ids.forEach(id => {
+      const skillDef = allSkills.find(s => s.id === id);
+      if (skillDef) {
+        const badge = document.createElement('div');
+        badge.className = 'hud-skill-badge';
+        badge.title = `${skillDef.name}: ${skillDef.desc}`;
+        badge.innerHTML = `<span class="icon">${skillDef.icon}</span><span class="name">${skillDef.name}</span>`;
+        this.dom.skillTray.appendChild(badge);
+      }
+    });
+  }
+
+  /**
+   * v2.0: 弹出 Roguelike 3 选 1 升级卡牌弹窗
+   * @param {Array<Object>} cards 
+   * @param {Function} onSelectCallback 
+   */
+  showRoguelikeCardsModal(cards, onSelectCallback) {
+    if (!this.dom.roguelikeModal || !this.dom.roguelikeCardsContainer) return;
+    this.dom.roguelikeCardsContainer.innerHTML = '';
+
+    cards.forEach((card, index) => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'rogue-card';
+      cardEl.setAttribute('data-skill-id', card.id);
+      cardEl.innerHTML = `
+        <div class="card-key-tag">[ ${index + 1} ]</div>
+        <div class="card-icon">${card.icon}</div>
+        <div class="card-title">${card.name}</div>
+        <div class="card-type-tag">${card.tag || '战术增益'}</div>
+        <div class="card-desc">${card.desc}</div>
+        <button class="btn btn-primary card-select-btn">装配此技能</button>
+      `;
+
+      cardEl.addEventListener('click', () => {
+        this.hideRoguelikeCardsModal();
+        if (typeof onSelectCallback === 'function') {
+          onSelectCallback(card);
+        }
+      });
+
+      this.dom.roguelikeCardsContainer.appendChild(cardEl);
+    });
+
+    this.dom.roguelikeModal.classList.remove('hidden');
+  }
+
+  hideRoguelikeCardsModal() {
+    if (this.dom.roguelikeModal) {
+      this.dom.roguelikeModal.classList.add('hidden');
+    }
+  }
+
   showAchievementToast(definition) {
     if (!this.dom.achievementToast) return;
     if (this.dom.toastTitle) this.dom.toastTitle.textContent = definition.name || '获得新成就';

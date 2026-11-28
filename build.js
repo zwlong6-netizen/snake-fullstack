@@ -21,6 +21,8 @@ function getBundleScript() {
     'js/domain/models/Snake.js',
     'js/domain/services/CollisionDetector.js',
     'js/domain/services/FoodSpawner.js',
+    'js/domain/models/RoguelikeExpState.js',
+    'js/domain/services/SkillRegistry.js',
     'js/domain/models/GameSession.js',
     // 3. 基础设施层
     'js/infrastructure/storage/InMemoryStorageAdapter.js',

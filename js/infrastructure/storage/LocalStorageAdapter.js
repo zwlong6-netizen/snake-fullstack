@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/storage/LocalStorageAdapter.js
- * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2->1.3 自动迁移与成就持久化
+ * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2->1.3->2.0 自动迁移与成就持久化
  */
 import { InMemoryStorageAdapter } from './InMemoryStorageAdapter.js';
 import { STORAGE_KEYS, DEFAULT_PREFERENCES, SCHEMA_VERSION, SKINS } from '../../common/Constants.js';
@@ -65,7 +65,7 @@ export class LocalStorageAdapter {
   }
 
   /**
-   * 读取偏好设置，并执行 Schema 1.0 / 1.1 / 1.2 -> 1.3 自动无损升级
+   * 读取偏好设置，并执行 Schema 1.0/1.1/1.2/1.3 -> 2.0 自动无损升级
    * @returns {Object}
    */
   getPreferences() {
@@ -93,7 +93,7 @@ export class LocalStorageAdapter {
         upgraded = true;
       }
 
-      // v1.2 主题合法性与映射 (day / night / classic / neon / retro)
+      // v1.2 主题合法性与映射
       const validThemes = ['day', 'night', 'neon', 'classic', 'retro'];
       if (!validThemes.includes(parsed.theme)) {
         parsed.theme = 'day';
@@ -171,10 +171,6 @@ export class LocalStorageAdapter {
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, '0');
   }
 
-  /**
-   * v1.3: 读取成就列表 (已解锁成就 id 数组)
-   * @returns {Array<string>}
-   */
   getAchievements() {
     const raw = this._safeGetRaw(STORAGE_KEYS.ACHIEVEMENTS);
     if (!raw) return [];
@@ -186,10 +182,6 @@ export class LocalStorageAdapter {
     }
   }
 
-  /**
-   * v1.3: 持久化保存成就列表
-   * @param {Array<string>} list 
-   */
   saveAchievements(list) {
     if (!Array.isArray(list)) list = [];
     this._safeSetRaw(STORAGE_KEYS.ACHIEVEMENTS, JSON.stringify(list));

@@ -1,11 +1,12 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/GameCoordinator.js
- * @description: 游戏主协调器与循环驱动引擎 (v1.3: 穿墙折跃特效、Combo飘字、成就检测与HUD协同)
+ * @description: 游戏主协调器与循环驱动引擎 (v2.0: Roguelike 升级挂起、3选1抽卡、碎盾冲击波、相位触发)
  */
 import { Direction } from '../domain/models/Direction.js';
 import { GameSession, SessionState } from '../domain/models/GameSession.js';
 import { CollisionDetector } from '../domain/services/CollisionDetector.js';
 import { FoodSpawner } from '../domain/services/FoodSpawner.js';
+import { SkillRegistry } from '../domain/services/SkillRegistry.js';
 import { TICK_INTERVAL_MS, FoodType } from '../common/Constants.js';
 
 export { TICK_INTERVAL_MS };
@@ -24,7 +25,7 @@ export class InputBuffer {
     const last = this.queue[this.queue.length - 1];
     if (last) {
       const isSame = (last === direction || (last.dx === direction.dx && last.dy === direction.dy));
-    if (isSame || Direction.isOpposite(last, direction)) {
+      if (isSame || Direction.isOpposite(last, direction)) {
         return false;
       }
     }
@@ -64,10 +65,11 @@ export class GameCoordinator {
     this.particleSystem = particleSystem;
     this.screenShaker = screenShaker;
 
+    this.skillRegistry = new SkillRegistry();
     this.session = null;
     this.inputBuffer = new InputBuffer(2);
     this.timerId = null;
-    this.lastTickTime = 0;
+    this.currentDrawnCards = []; // 当前待选卡牌
   }
 
   get state() {
@@ -91,6 +93,8 @@ export class GameCoordinator {
     this.ui.updatePlayPauseButton(false);
     this.ui.updatePortalBadge(this.preference.portalMode);
     this.ui.updateComboHUD(0);
+    this.ui.updateExpHUD(this.session.expState);
+    this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
     this.ui.showReadyOverlay();
 
     if (this.particleSystem) {
@@ -126,7 +130,7 @@ export class GameCoordinator {
   }
 
   resume() {
-    if (this.session && this.session.state === SessionState.PAUSED) {
+    if (this.session && (this.session.state === SessionState.PAUSED || this.session.state === SessionState.LEVEL_UP)) {
       this.session.resume();
       this.ui.hidePauseOverlay();
       this.ui.updatePlayPauseButton(true);
@@ -164,13 +168,69 @@ export class GameCoordinator {
         const lastPending = this.inputBuffer.queue[this.inputBuffer.queue.length - 1];
         const currentEffective = lastPending || this.session.snake.direction;
 
-        if (!(currentEffective === direction || (currentEffective.dx === direction.dx && currentEffective.dy === direction.dy)) && !Direction.isOpposite(currentEffective, direction)) {
+        const isSame = (currentEffective === direction || (currentEffective.dx === direction.dx && currentEffective.dy === direction.dy));
+        if (!isSame && !Direction.isOpposite(currentEffective, direction)) {
           if (this.inputBuffer.push(direction)) {
             this.audio.playTurnSound();
           }
         }
       }
     }
+  }
+
+  /**
+   * 按空格键触发战术动作：就绪时开始，游戏中若已习得相位折跃则激活相位冲刺
+   */
+  handleActionKey() {
+    if (!this.session) return;
+    if (this.session.state === SessionState.READY) {
+      this.start();
+      return;
+    }
+    if (this.session.state === SessionState.PLAYING) {
+      if (this.session.acquiredSkills.has('phase_shift')) {
+        const activated = this.session.activatePhaseShift();
+        if (activated) {
+          this.audio.playPhaseSound();
+          if (this.particleSystem) {
+            this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#af52de');
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 处理升级卡牌快捷键 1/2/3
+   * @param {number} index 0, 1, 2
+   */
+  handleCardSelectKey(index) {
+    if (this.session && this.session.state === SessionState.LEVEL_UP) {
+      if (this.currentDrawnCards && this.currentDrawnCards[index]) {
+        this.selectSkillCard(this.currentDrawnCards[index]);
+      }
+    }
+  }
+
+  /**
+   * 玩家选定一张卡牌
+   * @param {Object} card 
+   */
+  selectSkillCard(card) {
+    if (!this.session || !card) return;
+    this.session.acquireSkill(card.id);
+    this.audio.playSkillSelectSound();
+
+    if (this.particleSystem) {
+      this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#ffd700');
+    }
+
+    this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
+    this.ui.hideRoguelikeCardsModal();
+    this.currentDrawnCards = [];
+
+    // 平滑恢复游戏时钟
+    this.resume();
   }
 
   scheduleNextTick() {
@@ -210,7 +270,7 @@ export class GameCoordinator {
     // 2. 执行会话单步推演
     const stepResult = this.session.step(tickMs);
 
-    // 3. 穿墙折跃处理 (音画反馈)
+    // 3. 穿墙折跃处理
     if (stepResult.didWrap) {
       this.audio.playPortalSound();
       if (this.particleSystem && this.session.lastTeleport) {
@@ -219,19 +279,36 @@ export class GameCoordinator {
       }
     }
 
-    // 4. 事件分支处理
+    // 4. 护盾碎裂冲击反馈
+    if (stepResult.shieldBroken) {
+      this.audio.playShieldBreakSound();
+      if (this.screenShaker) {
+        this.screenShaker.trigger(250, 8);
+      }
+      if (this.particleSystem) {
+        this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#00f3ff');
+      }
+      this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
+    }
+
+    // 5. 事件分支处理
     if (stepResult.type === 'EAT') {
       this.handleEatEvent(stepResult);
+      if (stepResult.leveledUp) {
+        this.handleLevelUpEvent();
+        return; // 挂起，不安排下一步时钟
+      }
     } else if (stepResult.type === 'COLLISION') {
       this.handleCollisionEvent(stepResult);
       return;
     }
 
-    // 5. 更新 HUD 与飘字
+    // 6. 更新 HUD、EXP 进度与飘字
     this.ui.updateScore(this.session.score);
     this.ui.updateComboHUD(this.session.comboCount);
+    this.ui.updateExpHUD(this.session.expState);
 
-    // 6. 实时检测成就解锁
+    // 7. 实时检测成就解锁
     if (this.achievement) {
       const newly = this.achievement.checkSessionAchievements(this.session);
       newly.forEach(achId => {
@@ -243,17 +320,39 @@ export class GameCoordinator {
       });
     }
 
-    // 7. 渲染视图
+    // 8. 渲染视图
     this.renderer.render(this.session);
 
-    // 8. 循环驱动
+    // 9. 循环驱动
     this.scheduleNextTick();
+  }
+
+  handleLevelUpEvent() {
+    this.clearTimer();
+    this.audio.playLevelUpSound();
+
+    if (this.particleSystem) {
+      this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#ffd700');
+    }
+
+    this.renderer.addFloatingText('⚡ LEVEL UP!', this.session.snake.head.x, this.session.snake.head.y - 1, true);
+    this.ui.updateExpHUD(this.session.expState);
+    this.renderer.render(this.session);
+
+    // 抽取 3 张卡牌
+    const cards = this.skillRegistry.drawThreeCards(Array.from(this.session.acquiredSkills));
+    this.currentDrawnCards = cards;
+
+    setTimeout(() => {
+      this.ui.showRoguelikeCardsModal(cards, (selectedCard) => {
+        this.selectSkillCard(selectedCard);
+      });
+    }, 200);
   }
 
   handleEatEvent(result) {
     const head = this.session.snake.head;
 
-    // 播放对应音效
     switch (result.foodType) {
       case FoodType.GOLDEN:
         this.audio.playGoldenEatSound();
@@ -273,7 +372,6 @@ export class GameCoordinator {
         break;
     }
 
-    // 生成粒子喷射
     if (this.particleSystem) {
       const colorMap = {
         golden: '#ffd700',
@@ -285,7 +383,6 @@ export class GameCoordinator {
       this.particleSystem.spawnEatBurst(head.x, head.y, colorMap[result.foodType] || '#00b894');
     }
 
-    // Combo 飘字添加
     if (result.comboCount >= 2) {
       const isFever = result.comboCount >= 4;
       const text = isFever 

@@ -82,7 +82,7 @@ export async function runStorageTests(assert) {
     const adapter = new LocalStorageAdapter(mock);
     const upgraded = adapter.getPreferences();
 
-    assert.strictEqual(upgraded.version, '1.3', '旧版 1.0 自动升级至 1.3');
+    assert.strictEqual(upgraded.version, '2.0', '旧版 1.0 自动升级至 2.0');
     assert.strictEqual(upgraded.bgmEnabled, true, '自动补齐 bgmEnabled');
     assert.strictEqual(upgraded.portalMode, false, '自动补齐 portalMode');
     assert.strictEqual(upgraded.skin, SKINS.NEON, '自动补齐默认皮肤 neon');
@@ -92,7 +92,7 @@ export async function runStorageTests(assert) {
 
     // 检查持久化回写
     const rawStored = JSON.parse(mock.getItem(STORAGE_KEYS.PREFERENCES));
-    assert.strictEqual(rawStored.version, '1.3', '持久化物理回写为 1.3');
+    assert.strictEqual(rawStored.version, '2.0', '持久化物理回写为 2.0');
 
     // 模拟 1.2 数据无损升级
     mock.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify({
@@ -104,10 +104,27 @@ export async function runStorageTests(assert) {
       lastPlayerName: 'Pro'
     }));
     const upgraded12 = adapter.getPreferences();
-    assert.strictEqual(upgraded12.version, '1.3', '旧版 1.2 自动升级至 1.3');
+    assert.strictEqual(upgraded12.version, '2.0', '旧版 1.2 自动升级至 2.0');
     assert.strictEqual(upgraded12.bgmEnabled, false, '保留用户既有 BGM 静音偏好');
     assert.strictEqual(upgraded12.portalMode, false, '补齐 portalMode');
     assert.strictEqual(upgraded12.skin, SKINS.NEON, '补齐 skin');
+
+    // 模拟 1.3 数据升级至 2.0
+    mock.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify({
+      version: '1.3',
+      theme: 'night',
+      difficulty: 'normal',
+      soundEnabled: true,
+      bgmEnabled: true,
+      portalMode: true,
+      skin: SKINS.GHOST,
+      lastPlayerName: 'RogueOne'
+    }));
+    const upgraded13 = adapter.getPreferences();
+    assert.strictEqual(upgraded13.version, '2.0', '旧版 1.3 自动升级至 2.0');
+    assert.strictEqual(upgraded13.portalMode, true, '保留 1.3 的 portalMode');
+    assert.strictEqual(upgraded13.skin, SKINS.GHOST, '保留 1.3 的 skin 偏好');
+
   }
 
   // 4. 容错兜底与格式自愈
@@ -118,7 +135,7 @@ export async function runStorageTests(assert) {
     // 4.1 写入损坏的 JSON
     mock.setItem(STORAGE_KEYS.PREFERENCES, '{invalid_json}');
     const fallbackPrefs = adapter.getPreferences();
-    assert.strictEqual(fallbackPrefs.version, '1.3', 'JSON 损坏时自动自愈恢复默认值');
+    assert.strictEqual(fallbackPrefs.version, '2.0', 'JSON 损坏时自动自愈恢复默认值');
 
     // 4.2 排行榜写入非法数据
     mock.setItem(STORAGE_KEYS.LEADERBOARD, 'not-an-array');
@@ -161,7 +178,7 @@ export async function runStorageTests(assert) {
     const achService = new AchievementService(adapter);
 
     const all = achService.getAllAchievements();
-    assert.strictEqual(all.length, 6, '系统注册 6 项里程碑成就');
+    assert.strictEqual(all.length, 8, '系统注册 8 项里程碑成就 (含2项Roguelike成就)');
     assert.strictEqual(achService.isUnlocked('first_blood'), false, '初始未解锁');
 
     // 首次解锁

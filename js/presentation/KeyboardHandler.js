@@ -1,117 +1,109 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/KeyboardHandler.js
- * @description: 键盘按键捕获与交互处理器 (v1.2: 增补 T 键昼夜主题快捷切换)
+ * @description: 键盘事件处理器 (v2.0: 支持升级卡牌 1/2/3 秒选与空格键激活相位折跃)
  */
 import { Direction } from '../domain/models/Direction.js';
 
 export class KeyboardHandler {
-  constructor(coordinator) {
+  /**
+   * @param {Object} coordinator 
+   * @param {Object} uiManager 
+   * @param {Object} preferenceService 
+   */
+  constructor(coordinator, uiManager, preferenceService) {
     this.coordinator = coordinator;
-    this._onKeyDown = this._onKeyDown.bind(this);
-    this._bound = false;
+    this.uiManager = uiManager;
+    this.preferenceService = preferenceService;
+
+    this.init();
   }
 
-  bind() {
-    if (typeof window === 'undefined' || this._bound) return;
-    window.addEventListener('keydown', this._onKeyDown);
-    this._bound = true;
-  }
+  init() {
+    if (typeof window === 'undefined') return;
 
-  unbind() {
-    if (typeof window === 'undefined' || !this._bound) return;
-    window.removeEventListener('keydown', this._onKeyDown);
-    this._bound = false;
-  }
+    window.addEventListener('keydown', (e) => {
+      // 避免输入法或弹窗文本输入时捕获游戏按键
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+        return;
+      }
 
-  _onKeyDown(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-      return;
-    }
+      const key = e.key.toLowerCase();
 
-    const key = e.code || e.key;
+      // v2.0: 升级选卡数字键 1 / 2 / 3
+      if (['1', '2', '3'].includes(key)) {
+        if (this.coordinator.state === 'LEVEL_UP') {
+          e.preventDefault();
+          this.coordinator.handleCardSelectKey(parseInt(key, 10) - 1);
+          return;
+        }
+      }
 
-    switch (key) {
-      case 'ArrowUp':
-      case 'KeyW':
-      case 'w':
-      case 'W':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.UP);
-        break;
+      // 移动方向按键
+      switch (key) {
+        case 'arrowup':
+        case 'w':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.UP);
+          break;
+        case 'arrowdown':
+        case 's':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.DOWN);
+          break;
+        case 'arrowleft':
+        case 'a':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.LEFT);
+          break;
+        case 'arrowright':
+        case 'd':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.RIGHT);
+          break;
 
-      case 'ArrowDown':
-      case 'KeyS':
-      case 's':
-      case 'S':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.DOWN);
-        break;
+        case ' ': // 空格键：开始 / 暂停 / 相位冲刺
+          e.preventDefault();
+          if (this.coordinator.state === 'READY') {
+            this.coordinator.start();
+          } else if (this.coordinator.state === 'PLAYING') {
+            // 若习得相位折跃，空格优先触发冲刺；否则切换暂停
+            if (this.coordinator.session && this.coordinator.session.acquiredSkills.has('phase_shift')) {
+              this.coordinator.handleActionKey();
+            } else {
+              this.coordinator.togglePlayPause();
+            }
+          } else {
+            this.coordinator.togglePlayPause();
+          }
+          break;
 
-      case 'ArrowLeft':
-      case 'KeyA':
-      case 'a':
-      case 'A':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.LEFT);
-        break;
+        case 'p': // P 键：专门暂停/恢复
+          e.preventDefault();
+          this.coordinator.togglePlayPause();
+          break;
 
-      case 'ArrowRight':
-      case 'KeyD':
-      case 'd':
-      case 'D':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.RIGHT);
-        break;
-
-      case 'Space':
-      case ' ':
-        e.preventDefault();
-        if (this.coordinator.state === 'READY') {
-          this.coordinator.start();
-        } else if (this.coordinator.state === 'PLAYING') {
-          this.coordinator.pause();
-        } else if (this.coordinator.state === 'PAUSED') {
-          this.coordinator.resume();
-        } else if (this.coordinator.state === 'GAME_OVER' || this.coordinator.state === 'VICTORY') {
+        case 'r': // 重启
+          e.preventDefault();
           this.coordinator.restart();
-        }
-        break;
+          break;
 
-      case 'KeyP':
-      case 'p':
-      case 'P':
-        e.preventDefault();
-        if (this.coordinator.state === 'PLAYING') {
-          this.coordinator.pause();
-        } else if (this.coordinator.state === 'PAUSED') {
-          this.coordinator.resume();
-        }
-        break;
+        case 't': // 快捷切换昼夜
+          e.preventDefault();
+          if (this.uiManager.dom.btnThemeToggle) {
+            this.uiManager.dom.btnThemeToggle.click();
+          }
+          break;
 
-      case 'KeyR':
-      case 'r':
-      case 'R':
-        e.preventDefault();
-        this.coordinator.restart();
-        break;
+        case 'm': // 快捷切换音乐
+          e.preventDefault();
+          if (this.uiManager.dom.btnBgm) {
+            this.uiManager.dom.btnBgm.click();
+          }
+          break;
 
-      case 'KeyM':
-      case 'm':
-      case 'M':
-        e.preventDefault();
-        this.coordinator.toggleBgm();
-        break;
-
-      // v1.2 增补：T 键快速切换昼夜主题
-      case 'KeyT':
-      case 't':
-      case 'T':
-        e.preventDefault();
-        this.coordinator.toggleTheme();
-        break;
-
-      default:
-        break;
-    }
+        default:
+          break;
+      }
+    });
   }
 }

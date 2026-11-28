@@ -4,9 +4,9 @@
 // >>>>> File: js/common/Constants.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/common/Constants.js
- * @description: 业务与视听常量配置 (v1.3: 升级 Schema 1.3、穿墙模式、连击 Combo、4款皮肤、里程碑成就)
+ * @description: 业务与视听常量配置 (v2.0: 升级 Schema 2.0、Roguelike 肉鸽技能词条与等级阈值)
  */
-const SCHEMA_VERSION = '1.3';
+const SCHEMA_VERSION = '2.0';
 
 const STORAGE_KEYS = Object.freeze({
   PREFERENCES: 'snake_game_v1_preferences',
@@ -21,6 +21,68 @@ const SKINS = Object.freeze({
   MECHA: 'mecha',       // 机甲重炮 (硬朗切角双色装甲与红眼)
   GHOST: 'ghost'        // 虚空幽灵 (半透明呼吸与浅蓝空洞)
 });
+
+/**
+ * Roguelike 战术技能定义池
+ */
+const ROGUELIKE_SKILLS = Object.freeze({
+  MAGNET: {
+    id: 'magnet_aura',
+    name: '磁力领域',
+    icon: '🧲',
+    type: 'PASSIVE',
+    tag: '被动增益',
+    desc: '展开范围 2 格的引力力场，自动吸附拾取周围食物与道具'
+  },
+  SHIELD: {
+    id: 'energy_shield',
+    name: '能量护盾',
+    icon: '🛡️',
+    type: 'PASSIVE',
+    tag: '生存保命',
+    desc: '获得 1 层能量护盾抵挡致命撞击，碎盾触发 1 秒无敌与冲击波'
+  },
+  PHASE: {
+    id: 'phase_shift',
+    name: '相位折跃',
+    icon: '👻',
+    type: 'ACTIVE',
+    tag: '主动战术',
+    desc: '按 [空格] 激活 1.5 秒虚化冲刺，无视身体自咬阻挡 (冷却 15s)'
+  },
+  MIDAS: {
+    id: 'midas_touch',
+    name: '点石成金',
+    icon: '💎',
+    type: 'PASSIVE',
+    tag: '财富收益',
+    desc: '高维炼金共振，特殊道具与高分金苹果生成概率提升 200%'
+  },
+  OVERCLOCK: {
+    id: 'overclock',
+    name: '超频充能',
+    icon: '⚡',
+    type: 'PASSIVE',
+    tag: '得分爆发',
+    desc: '每次进食后触发 5 步超频状态，期间全量步进得分额外 +50%'
+  }
+});
+
+/**
+ * 等级经验阶梯配置 (Lv.1 -> Lv.10)
+ */
+const LEVEL_EXP_TABLE = Object.freeze([
+  0,    // Lv.1 初始
+  30,   // Lv.1 -> Lv.2
+  70,   // Lv.2 -> Lv.3
+  120,  // Lv.3 -> Lv.4
+  180,  // Lv.4 -> Lv.5
+  250,  // Lv.5 -> Lv.6
+  330,  // Lv.6 -> Lv.7
+  420,  // Lv.7 -> Lv.8
+  520,  // Lv.8 -> Lv.9
+  650   // Lv.9 -> Lv.10 (Max)
+]);
 
 const ACHIEVEMENTS_DEF = Object.freeze({
   first_blood: {
@@ -58,6 +120,19 @@ const ACHIEVEMENTS_DEF = Object.freeze({
     name: '点石成金',
     desc: '单局成功捕获限时金苹果',
     icon: '⭐'
+  },
+  // v2.0 肉鸽专属成就
+  rogue_survivor: {
+    id: 'rogue_survivor',
+    name: '绝境生还',
+    desc: '单局成功触发 1 次护盾碎裂免死或相位折跃避险',
+    icon: '🛡️'
+  },
+  deck_master: {
+    id: 'deck_master',
+    name: '战术大师',
+    desc: '单局内等级达到 Lv.4 并解锁 3 项作战技能',
+    icon: '🃏'
   }
 });
 
@@ -362,7 +437,7 @@ class CollisionDetector {
 // >>>>> File: js/domain/services/FoodSpawner.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/services/FoodSpawner.js
- * @description: 食物防刷在蛇身的安全随机生成算法 (v1.2 道具权重抽奖轮盘)
+ * @description: 食物防刷在蛇身的安全随机生成算法 (v2.0: 支持 MIDAS 点石成金技能高分道具翻倍)
  */
 
 
@@ -376,8 +451,8 @@ class FoodSpawner {
     this.gridWidth = gridWidth;
     this.gridHeight = gridHeight;
 
-    // 道具权重生成概率配置表: 普通 80%, 金苹果 10% (限时80 ticks), 加速果 5%, 减速果 3%, 修剪剪刀 2%
-    this.weights = [
+    // 默认道具权重: 普通 80%, 金苹果 10% (限时80 ticks), 加速果 5%, 减速果 3%, 修剪剪刀 2%
+    this.baseWeights = [
       { type: FoodType.APPLE, weight: 80, ttl: 0 },
       { type: FoodType.GOLDEN, weight: 10, ttl: 80 },
       { type: FoodType.SPEED_UP, weight: 5, ttl: 0 },
@@ -386,11 +461,6 @@ class FoodSpawner {
     ];
   }
 
-  /**
-   * 获取所有未被蛇身占据的可用坐标
-   * @param {Object} snake 
-   * @returns {CellCoordinate[]}
-   */
   _getAvailableCells(snake) {
     const occupiedSet = new Set();
     if (snake && snake.segments) {
@@ -412,50 +482,169 @@ class FoodSpawner {
 
   /**
    * 随机抽取一种食物类型配置
+   * @param {boolean} [hasMidas=false] 是否激活点石成金技能
    * @returns {{type: string, ttl: number}}
    */
-  _pickRandomItemConfig() {
-    const totalWeight = this.weights.reduce((sum, item) => sum + item.weight, 0);
+  _pickRandomItemConfig(hasMidas = false) {
+    let weights = this.baseWeights.map(w => ({ ...w }));
+    if (hasMidas) {
+      // 点石成金：特殊道具权重翻倍
+      weights = weights.map(w => {
+        if (w.type !== FoodType.APPLE) {
+          return { ...w, weight: w.weight * 2 };
+        }
+        return w;
+      });
+    }
+
+    const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0);
     let rand = Math.random() * totalWeight;
-    for (const item of this.weights) {
+    for (const item of weights) {
       if (rand < item.weight) {
         return item;
       }
       rand -= item.weight;
     }
-    return this.weights[0];
+    return weights[0];
   }
 
   /**
-   * 在剩余可用空网格中随机选取并实例化 Food
-   * @param {Object} snake
-   * @param {string} [forceType=null] 允许指定生成的食物类型（测试或保底使用）
-   * @returns {Food|null} 当占满全屏时返回 null 表示通关
+   * 安全生成下一颗食物
+   * @param {Object} snake 
+   * @param {string} [forceType=null] 
+   * @param {boolean} [hasMidas=false] 
+   * @returns {Food}
    */
-  spawn(snake, forceType = null) {
+  spawn(snake, forceType = null, hasMidas = false) {
     const availableCells = this._getAvailableCells(snake);
     if (availableCells.length === 0) {
-      return null;
+      return new Food(new CellCoordinate(0, 0), FoodType.APPLE);
     }
 
     const randomIndex = Math.floor(Math.random() * availableCells.length);
     const chosenCoord = availableCells[randomIndex];
 
     if (forceType) {
-      const match = this.weights.find(w => w.type === forceType) || { type: forceType, ttl: 0 };
-      return new Food(chosenCoord, match.type, match.ttl);
+      const matched = this.baseWeights.find(w => w.type === forceType);
+      const ttl = matched ? matched.ttl : 0;
+      return new Food(chosenCoord, forceType, ttl);
     }
 
-    const itemConfig = this._pickRandomItemConfig();
+    const itemConfig = this._pickRandomItemConfig(hasMidas);
     return new Food(chosenCoord, itemConfig.type, itemConfig.ttl);
+  }
+}
+
+// >>>>> File: js/domain/models/RoguelikeExpState.js >>>>>
+/**
+ * @file: /Users/zwl/Desktop/test2/js/domain/models/RoguelikeExpState.js
+ * @description: Roguelike 经验与等级状态值对象
+ */
+
+
+class RoguelikeExpState {
+  constructor(initialLevel = 1, initialExp = 0) {
+    this.level = Math.max(1, Math.min(10, initialLevel));
+    this.currentExp = Math.max(0, initialExp);
+    this.maxLevel = 10;
+  }
+
+  get targetExp() {
+    if (this.level >= this.maxLevel) {
+      return LEVEL_EXP_TABLE[this.maxLevel - 1]; // 满级封顶
+    }
+    return LEVEL_EXP_TABLE[this.level];
+  }
+
+  get prevLevelExp() {
+    return LEVEL_EXP_TABLE[this.level - 1] || 0;
+  }
+
+  get progressRatio() {
+    if (this.level >= this.maxLevel) return 1.0;
+    const range = this.targetExp - this.prevLevelExp;
+    if (range <= 0) return 1.0;
+    const currentInRange = this.currentExp - this.prevLevelExp;
+    return Math.max(0, Math.min(1.0, currentInRange / range));
+  }
+
+  /**
+   * 增加经验值并返回升级情况
+   * @param {number} amount 
+   * @returns {{ leveledUp: boolean, oldLevel: number, newLevel: number }}
+   */
+  addExp(amount) {
+    if (this.level >= this.maxLevel || amount <= 0) {
+      return { leveledUp: false, oldLevel: this.level, newLevel: this.level };
+    }
+
+    const oldLevel = this.level;
+    this.currentExp += amount;
+    let didLevelUp = false;
+
+    while (this.level < this.maxLevel && this.currentExp >= LEVEL_EXP_TABLE[this.level]) {
+      this.level += 1;
+      didLevelUp = true;
+    }
+
+    return {
+      leveledUp: didLevelUp,
+      oldLevel,
+      newLevel: this.level
+    };
+  }
+}
+
+// >>>>> File: js/domain/services/SkillRegistry.js >>>>>
+/**
+ * @file: /Users/zwl/Desktop/test2/js/domain/services/SkillRegistry.js
+ * @description: 技能池注册表与 3 选 1 卡牌抽取服务
+ */
+
+
+class SkillRegistry {
+  constructor() {
+    this.skills = Object.values(ROGUELIKE_SKILLS);
+  }
+
+  getAllSkills() {
+    return [...this.skills];
+  }
+
+  getSkillById(id) {
+    return this.skills.find(s => s.id === id) || null;
+  }
+
+  /**
+   * 抽取 3 张互不相同的技能卡牌供玩家选择
+   * @param {Array<string>} [acquiredSkillIds=[]] 已习得技能
+   * @returns {Array<Object>} 3 张卡牌
+   */
+  drawThreeCards(acquiredSkillIds = []) {
+    // 候选池：优先考虑尚未习得的技能
+    let candidates = this.skills.filter(s => !acquiredSkillIds.includes(s.id));
+    if (candidates.length < 3) {
+      // 若剩余可选不足 3 种，则允许全池抽取
+      candidates = [...this.skills];
+    }
+
+    // 洗牌算法 Fisher-Yates
+    const pool = [...candidates];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    return pool.slice(0, 3);
   }
 }
 
 // >>>>> File: js/domain/models/GameSession.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/GameSession.js
- * @description: 单局游戏会话聚合根 (v1.3: 穿墙模式、连击Combo衰减机制与倍率加成、瞬移统计)
+ * @description: 单局游戏会话聚合根 (v2.0: Roguelike 经验升级、护盾免死、磁力吸附、相位虚化与超频充能)
  */
+
 
 
 
@@ -465,6 +654,7 @@ const SessionState = Object.freeze({
   READY: 'READY',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  LEVEL_UP: 'LEVEL_UP', // 升级选卡挂起态
   GAME_OVER: 'GAME_OVER',
   VICTORY: 'VICTORY'
 });
@@ -489,28 +679,47 @@ class GameSession {
     // 当前处于激活状态的速度 Buff: { type: 'speed_up' | 'slow_down' | null, remainingTicks: 0 }
     this.activeBuff = null;
 
-    // v1.3: 连击 Combo 系统 (3.5 秒窗口期, 对应约 3500ms)
+    // v1.3: 连击 Combo 系统
     this.comboCount = 0;
-    this.comboRemainingMs = 0; // 连击倒计时剩余毫秒
+    this.comboRemainingMs = 0;
     this.maxComboInSession = 0;
     this.lastComboEarned = 0;
 
-    // v1.3: 穿墙瞬移计数与最近折跃记录
+    // v1.3: 穿墙瞬移计数
     this.teleportCount = 0;
     this.lastTeleport = null;
 
-    // 统计数据 (用于成就解锁判定)
+    // 统计数据
     this.totalFoodEaten = 0;
     this.goldenEaten = 0;
 
-    // 初始化蛇身：默认头部(9, 10), 身体(8, 10), (7, 10)，朝向 RIGHT
+    // ==========================================
+    // v2.0 Roguelike 肉鸽状态与技能系统
+    // ==========================================
+    this.expState = new RoguelikeExpState(1, 0);
+    this.acquiredSkills = new Set(); // 已解锁技能 ID 集合
+
+    // 技能运行时状态
+    this.hasShield = false;         // 能量护盾
+    this.invincibleTicks = 0;       // 碎盾或紧急无敌帧
+    this.phaseActiveTicks = 0;      // 相位折跃虚化剩余 Ticks
+    this.phaseCooldownTicks = 0;    // 相位折跃冷却 CD 剩余 Ticks (默认15s/约125ticks)
+    this.overclockTicks = 0;        // 超频充能剩余步数
+    this.hasMidas = false;          // 点石成金
+    this.hasMagnet = false;         // 磁力吸附
+
+    // 护盾碎裂标记（供协调器触发冲击波音画）
+    this.shieldBrokenJustNow = false;
+    this.shieldSavedCount = 0;      // 护盾免死救命次数
+
+    // 初始化蛇身
     const initHead = new CellCoordinate(9, 10);
     const initBody1 = new CellCoordinate(8, 10);
     const initBody2 = new CellCoordinate(7, 10);
     this.snake = new Snake([initHead, initBody1, initBody2], Direction.RIGHT);
 
-    // 生成首个食物 (开局首颗保证为普通苹果)
-    this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE);
+    // 生成首个食物
+    this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE, this.hasMidas);
 
     // 难度得分基数映射
     this.scoreMap = Object.freeze({
@@ -537,7 +746,7 @@ class GameSession {
   }
 
   resume() {
-    if (this.state === SessionState.PAUSED) {
+    if (this.state === SessionState.PAUSED || this.state === SessionState.LEVEL_UP) {
       this.state = SessionState.PLAYING;
       return true;
     }
@@ -551,42 +760,89 @@ class GameSession {
     return this.snake.turn(newDirection);
   }
 
-  /**
-   * 更新连击倒计时 (由时间驱动或时钟步进驱动)
-   * @param {number} deltaMs 
-   */
   updateComboTime(deltaMs) {
     if (this.comboRemainingMs > 0) {
       this.comboRemainingMs = Math.max(0, this.comboRemainingMs - deltaMs);
       if (this.comboRemainingMs === 0) {
-        this.comboCount = 0; // 超时连击清零
+        this.comboCount = 0;
       }
     }
   }
 
   /**
+   * 学习一项 Roguelike 战术技能
+   * @param {string} skillId 
+   */
+  acquireSkill(skillId) {
+    this.acquiredSkills.add(skillId);
+    if (skillId === 'energy_shield') {
+      this.hasShield = true;
+    } else if (skillId === 'midas_touch') {
+      this.hasMidas = true;
+    } else if (skillId === 'magnet_aura') {
+      this.hasMagnet = true;
+    }
+  }
+
+  /**
+   * 主动激活相位折跃 (按空格键)
+   * @returns {boolean} 成功激活返回 true
+   */
+  activatePhaseShift() {
+    if (!this.acquiredSkills.has('phase_shift')) return false;
+    if (this.phaseCooldownTicks > 0 || this.phaseActiveTicks > 0) return false;
+
+    this.phaseActiveTicks = 12; // 约 1.5 秒虚化 (以120ms/tick计算约12ticks)
+    this.phaseCooldownTicks = 125; // 15 秒冷却 (15000 / 120 ≈ 125)
+    return true;
+  }
+
+  /**
+   * 磁力吸附检测与拉扯
+   * 若蛇头 2 格范围内存在食物，将其拉至蛇头预定位置或直接触发进食
+   */
+  applyMagnetAttraction(targetHead) {
+    if (!this.hasMagnet || !this.food) return false;
+    const dx = Math.abs(this.food.coordinate.x - targetHead.x);
+    const dy = Math.abs(this.food.coordinate.y - targetHead.y);
+    const dist = Math.max(dx, dy); // 切比雪夫网格距离 2 格
+    if (dist > 0 && dist <= 2) {
+      // 磁力吸附：直接将食物瞬移至下一步蛇头坐标直接进食！
+      this.food = new Food(targetHead, this.food.type, this.food.ttl);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * 核心单步推演
-   * @param {number} [tickMs=120] 本步时长毫秒，用于连击倒计时衰减
-   * @returns {Object} 包含 step 产物事件
+   * @param {number} [tickMs=120] 
+   * @returns {Object} 
    */
   step(tickMs = 120) {
     if (this.state !== SessionState.PLAYING) {
       return { type: 'IDLE', state: this.state };
     }
 
-    // 1. 连击倒计时自然流逝衰退
+    this.shieldBrokenJustNow = false;
+
+    // 1. 倒计时衰减
     this.updateComboTime(tickMs);
 
-    // 2. 限时食物 (如金苹果) 的生命周期衰减判定
+    if (this.invincibleTicks > 0) this.invincibleTicks -= 1;
+    if (this.phaseActiveTicks > 0) this.phaseActiveTicks -= 1;
+    if (this.phaseCooldownTicks > 0) this.phaseCooldownTicks -= 1;
+    if (this.overclockTicks > 0) this.overclockTicks -= 1;
+
+    // 2. 限时食物衰减
     if (this.food && this.food.isTemporary) {
       const decayedFood = this.food.decay();
       if (!decayedFood) {
-        // 限时耗尽，食物消失并在安全位置重刷普通食物
-        this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE);
+        this.food = this.foodSpawner.spawn(this.snake, FoodType.APPLE, this.hasMidas);
       }
     }
 
-    // 3. 速度 Buff 持续时间消耗
+    // 3. 速度 Buff 衰退
     if (this.activeBuff && this.activeBuff.remainingTicks > 0) {
       this.activeBuff.remainingTicks -= 1;
       if (this.activeBuff.remainingTicks <= 0) {
@@ -598,7 +854,7 @@ class GameSession {
     let nextHead = this.snake.peekNextHead();
     let didWrap = false;
 
-    // 5. 穿墙模式处理 vs 传统撞墙检测
+    // 5. 穿墙模式处理
     if (this.portalMode) {
       const wrapped = this.collisionDetector.wrapCoordinate(nextHead);
       if (!wrapped.equals(nextHead)) {
@@ -609,18 +865,45 @@ class GameSession {
       nextHead = wrapped;
     } else {
       if (this.collisionDetector.isOutOfBounds(nextHead)) {
-        this.state = SessionState.GAME_OVER;
-        return { type: 'COLLISION', reason: 'WALL', score: this.score, finalLength: this.snake.length };
+        // 碰撞撞墙判定：若处于无敌或有护盾
+        if (this.invincibleTicks > 0) {
+          // 无敌期间撞墙：回弹或不暴毙（在穿墙模式可折跃，非穿墙原地保护停步）
+          nextHead = this.collisionDetector.wrapCoordinate(nextHead);
+        } else if (this.hasShield) {
+          // 护盾碎裂免死！
+          this.hasShield = false;
+          this.invincibleTicks = 10; // 获得 10 ticks 约 1.2 秒免死无敌
+          this.shieldBrokenJustNow = true;
+          this.shieldSavedCount += 1;
+          nextHead = this.collisionDetector.wrapCoordinate(nextHead); // 穿梭对侧避免卡死
+        } else {
+          this.state = SessionState.GAME_OVER;
+          return { type: 'COLLISION', reason: 'WALL', score: this.score, finalLength: this.snake.length };
+        }
       }
     }
 
-    // 6. 自咬检测 (穿墙折跃后依然严格受限自咬规则)
-    if (this.collisionDetector.isSelfBite(nextHead, this.snake)) {
-      this.state = SessionState.GAME_OVER;
-      return { type: 'COLLISION', reason: 'SELF', score: this.score, finalLength: this.snake.length };
+    // 6. 自咬检测 (若相位虚化或无敌激活，忽略自咬)
+    const isPhasing = (this.phaseActiveTicks > 0);
+    const isInvincible = (this.invincibleTicks > 0);
+
+    if (!isPhasing && !isInvincible && this.collisionDetector.isSelfBite(nextHead, this.snake)) {
+      if (this.hasShield) {
+        // 护盾碎裂免死！
+        this.hasShield = false;
+        this.invincibleTicks = 10;
+        this.shieldBrokenJustNow = true;
+        this.shieldSavedCount += 1;
+      } else {
+        this.state = SessionState.GAME_OVER;
+        return { type: 'COLLISION', reason: 'SELF', score: this.score, finalLength: this.snake.length };
+      }
     }
 
-    // 7. 进食判定
+    // 7. 磁力领域吸附检测
+    const magnetPulled = this.applyMagnetAttraction(nextHead);
+
+    // 8. 进食判定
     const isEating = this.food && this.food.occupies(nextHead);
 
     if (isEating) {
@@ -631,13 +914,13 @@ class GameSession {
         this.goldenEaten += 1;
       }
 
-      // 7.1 连击 Combo 累加与倍率计算
+      // 8.1 连击 Combo
       if (this.comboRemainingMs > 0) {
         this.comboCount += 1;
       } else {
         this.comboCount = 1;
       }
-      this.comboRemainingMs = 3500; // 刷新 3.5 秒连击窗口
+      this.comboRemainingMs = 3500;
       if (this.comboCount > this.maxComboInSession) {
         this.maxComboInSession = this.comboCount;
       }
@@ -645,16 +928,25 @@ class GameSession {
       let multiplier = 1.0;
       if (this.comboCount === 2) multiplier = 1.5;
       else if (this.comboCount === 3) multiplier = 2.0;
-      else if (this.comboCount >= 4) multiplier = 3.0; // 狂热 FEVER
+      else if (this.comboCount >= 4) multiplier = 3.0;
 
-      // 7.2 计分公式
+      // 8.2 超频得分增益 (+50%)
+      let overclockMultiplier = 1.0;
+      if (this.acquiredSkills.has('overclock')) {
+        this.overclockTicks = 5; // 激活后续 5 步超频
+        overclockMultiplier = 1.5;
+      } else if (this.overclockTicks > 0) {
+        overclockMultiplier = 1.5;
+      }
+
+      // 8.3 计分
       const basePoints = this.scoreMap[this.difficulty] || 20;
       const typeBonus = isGolden ? 3 : 1;
-      const gainedScore = Math.round(basePoints * multiplier * typeBonus);
+      const gainedScore = Math.round(basePoints * multiplier * typeBonus * overclockMultiplier);
       this.score += gainedScore;
       this.lastComboEarned = gainedScore;
 
-      // 7.3 处理特殊道具效果
+      // 8.4 特殊道具 Buff
       let buffChanged = false;
       if (eatenFoodType === FoodType.SPEED_UP) {
         this.activeBuff = { type: FoodType.SPEED_UP, remainingTicks: 40 };
@@ -664,18 +956,25 @@ class GameSession {
         buffChanged = true;
       }
 
-      // 7.4 蛇身成长或缩减
+      // 8.5 蛇身成长或修剪
       if (eatenFoodType === FoodType.SHRINK) {
-        // 修剪剪刀：蛇身修剪 3 节 (保底 3 节)，且头部正常前进
         this.snake.move(nextHead, false);
         this.snake.shrink(3);
       } else {
-        // 其他所有食物：正常成长进食 (+1 节)
         this.snake.move(nextHead, true);
       }
 
-      // 7.5 生成下一颗新食物
-      this.food = this.foodSpawner.spawn(this.snake);
+      // 8.6 Roguelike 经验值结算与升级判定
+      const expGained = (eatenFoodType === FoodType.APPLE) ? 10 : 20;
+      const expResult = this.expState.addExp(expGained);
+      let didLevelUp = expResult.leveledUp;
+
+      // 生成下一颗新食物
+      this.food = this.foodSpawner.spawn(this.snake, null, this.hasMidas);
+
+      if (didLevelUp) {
+        this.pendingLevelUp = true;
+      }
 
       return {
         type: 'EAT',
@@ -689,11 +988,16 @@ class GameSession {
         multiplier,
         didWrap,
         length: this.snake.length,
-        teleportCount: this.teleportCount
+        teleportCount: this.teleportCount,
+        expGained,
+        leveledUp: didLevelUp,
+        newLevel: this.expState.level,
+        shieldBroken: this.shieldBrokenJustNow,
+        magnetPulled
       };
     }
 
-    // 8. 空白普通移动
+    // 9. 空白普通移动
     this.snake.move(nextHead, false);
     return {
       type: 'MOVE',
@@ -702,7 +1006,10 @@ class GameSession {
       buff: this.activeBuff,
       didWrap,
       comboCount: this.comboCount,
-      teleportCount: this.teleportCount
+      teleportCount: this.teleportCount,
+      shieldBroken: this.shieldBrokenJustNow,
+      isPhasing,
+      isInvincible
     };
   }
 }
@@ -751,7 +1058,7 @@ class InMemoryStorageAdapter {
 // >>>>> File: js/infrastructure/storage/LocalStorageAdapter.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/storage/LocalStorageAdapter.js
- * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2->1.3 自动迁移与成就持久化
+ * @description: 本地存储适配器，具备 JSON 异常兜底、Schema 1.0->1.1->1.2->1.3->2.0 自动迁移与成就持久化
  */
 
 
@@ -816,7 +1123,7 @@ class LocalStorageAdapter {
   }
 
   /**
-   * 读取偏好设置，并执行 Schema 1.0 / 1.1 / 1.2 -> 1.3 自动无损升级
+   * 读取偏好设置，并执行 Schema 1.0/1.1/1.2/1.3 -> 2.0 自动无损升级
    * @returns {Object}
    */
   getPreferences() {
@@ -844,7 +1151,7 @@ class LocalStorageAdapter {
         upgraded = true;
       }
 
-      // v1.2 主题合法性与映射 (day / night / classic / neon / retro)
+      // v1.2 主题合法性与映射
       const validThemes = ['day', 'night', 'neon', 'classic', 'retro'];
       if (!validThemes.includes(parsed.theme)) {
         parsed.theme = 'day';
@@ -922,10 +1229,6 @@ class LocalStorageAdapter {
     this._safeSetRaw(STORAGE_KEYS.HIGHSCORE, '0');
   }
 
-  /**
-   * v1.3: 读取成就列表 (已解锁成就 id 数组)
-   * @returns {Array<string>}
-   */
   getAchievements() {
     const raw = this._safeGetRaw(STORAGE_KEYS.ACHIEVEMENTS);
     if (!raw) return [];
@@ -937,10 +1240,6 @@ class LocalStorageAdapter {
     }
   }
 
-  /**
-   * v1.3: 持久化保存成就列表
-   * @param {Array<string>} list 
-   */
   saveAchievements(list) {
     if (!Array.isArray(list)) list = [];
     this._safeSetRaw(STORAGE_KEYS.ACHIEVEMENTS, JSON.stringify(list));
@@ -1514,6 +1813,123 @@ class WebAudioEngine {
       osc.stop(now + 0.02);
     } catch (e) {}
   }
+
+  /**
+   * v2.0: 升级宏大凯旋号角 (方波/双音叠合, 0.4s)
+   */
+  playLevelUpSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5]; // C5, E5, G5, C6, E6
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.07;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.2, start);
+        gain.gain.linearRampToValueAtTime(0.01, start + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(start);
+        osc.stop(start + 0.12);
+      });
+    } catch (e) {}
+  }
+
+  /**
+   * v2.0: 护盾碎裂冲击爆炸声 (低频方波跌落 + 噪声, 0.25s)
+   */
+  playShieldBreakSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(50, now + 0.25);
+
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } catch (e) {}
+  }
+
+  /**
+   * v2.0: 技能卡牌选定能量注入声 (三角波 587Hz -> 1174Hz 快速推升, 0.15s)
+   */
+  playSkillSelectSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.15);
+
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /**
+   * v2.0: 相位折跃主动激活声 (正弦波 800Hz -> 1400Hz -> 600Hz 幽灵波动态, 0.2s)
+   */
+  playPhaseSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.linearRampToValueAtTime(1400, now + 0.08);
+      osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } catch (e) {}
+  }
+
 }
 
 // >>>>> File: js/presentation/Particle.js >>>>>
@@ -1891,7 +2307,13 @@ class CanvasRenderer {
       this.renderSnake(session.snake, cellWidth, cellHeight, palette);
     }
 
-    // 5. 绘制 Combo 飘字
+
+    // 5. v2.0 Roguelike 特效绘制 (磁力力场圈、能量护盾光泡、相位虚化)
+    if (session.snake) {
+      this.renderRoguelikeFX(session, cellWidth, cellHeight);
+    }
+
+    // 6. 绘制 Combo 飘字
     this.renderFloatingTexts();
   }
 
@@ -2176,12 +2598,60 @@ class CanvasRenderer {
     }
     return color1;
   }
+
+  renderRoguelikeFX(session, cellWidth, cellHeight) {
+    const head = session.snake.head;
+    const hx = head.x * cellWidth + cellWidth / 2;
+    const hy = head.y * cellHeight + cellHeight / 2;
+
+    this.ctx.save();
+
+    // 1. 磁力领域光环 (展开 2 格范围波纹)
+    if (session.hasMagnet) {
+      const radius = cellWidth * 2.5;
+      const pulse = Math.sin(Date.now() / 250) * 4;
+      this.ctx.strokeStyle = 'rgba(0, 243, 255, 0.25)';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.setLineDash([4, 4]);
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, radius + pulse, 0, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.setLineDash([]);
+    }
+
+    // 2. 能量护盾发光保护罩
+    if (session.hasShield || session.invincibleTicks > 0) {
+      const shieldRadius = Math.max(cellWidth, cellHeight) * 0.85;
+      const pulse = Math.sin(Date.now() / 150) * 2;
+      this.ctx.strokeStyle = session.invincibleTicks > 0 ? '#ffea00' : '#00f3ff';
+      this.ctx.shadowColor = session.invincibleTicks > 0 ? '#ffea00' : '#00f3ff';
+      this.ctx.shadowBlur = 12;
+      this.ctx.lineWidth = 2.5;
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, shieldRadius + pulse, 0, Math.PI * 2);
+      this.ctx.stroke();
+    }
+
+    // 3. 相位折跃虚化高光波
+    if (session.phaseActiveTicks > 0) {
+      this.ctx.strokeStyle = '#af52de';
+      this.ctx.shadowColor = '#af52de';
+      this.ctx.shadowBlur = 15;
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, cellWidth * 1.2, 0, Math.PI * 2);
+      this.ctx.stroke();
+    }
+
+    this.ctx.restore();
+  }
+
 }
 
 // >>>>> File: js/presentation/UIManager.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制 (v1.3: 穿墙状态Badge、Combo HUD、成就解锁Toast、成就看板Modal)
+ * @description: DOM 界面管理与控制 (v2.0: Roguelike 3选1卡牌弹窗、EXP 经验条与技能 HUD 联动)
  */
 class UIManager {
   constructor() {
@@ -2234,13 +2704,23 @@ class UIManager {
       achievementsList: document.getElementById('achievements-list'),
       btnCloseAchievements: document.getElementById('btn-close-achievements'),
 
-      // v1.3: 连击与状态 HUD
+      // 连击与状态 HUD
       hudPortalBadge: document.getElementById('hud-portal-badge'),
       hudComboBadge: document.getElementById('hud-combo-badge'),
       achievementToast: document.getElementById('achievement-toast'),
       toastTitle: document.getElementById('toast-title'),
       toastDesc: document.getElementById('toast-desc'),
-      toastIcon: document.getElementById('toast-icon')
+      toastIcon: document.getElementById('toast-icon'),
+
+      // ==========================================
+      // v2.0 Roguelike UI 元素
+      // ==========================================
+      expBarFill: document.getElementById('exp-bar-fill'),
+      expLevelText: document.getElementById('exp-level-text'),
+      expValueText: document.getElementById('exp-value-text'),
+      skillTray: document.getElementById('hud-skill-tray'),
+      roguelikeModal: document.getElementById('roguelike-modal'),
+      roguelikeCardsContainer: document.getElementById('roguelike-cards-container')
     };
   }
 
@@ -2308,9 +2788,85 @@ class UIManager {
   }
 
   /**
-   * 弹出成就解锁 Toast 通知
-   * @param {Object} definition 
+   * v2.0: 更新 EXP 经验进度条与等级
+   * @param {Object} expState 
    */
+  updateExpHUD(expState) {
+    if (!expState) return;
+    if (this.dom.expLevelText) {
+      this.dom.expLevelText.textContent = `Lv.${expState.level}`;
+    }
+    if (this.dom.expBarFill) {
+      const pct = Math.floor(expState.progressRatio * 100);
+      this.dom.expBarFill.style.width = `${pct}%`;
+    }
+    if (this.dom.expValueText) {
+      this.dom.expValueText.textContent = `${expState.currentExp} / ${expState.targetExp} EXP`;
+    }
+  }
+
+  /**
+   * v2.0: 更新已装备战术技能栏
+   * @param {Set<string>|Array<string>} acquiredSkillIds 
+   * @param {Array<Object>} allSkills 
+   */
+  updateSkillTray(acquiredSkillIds, allSkills = []) {
+    if (!this.dom.skillTray) return;
+    this.dom.skillTray.innerHTML = '';
+    const ids = Array.from(acquiredSkillIds || []);
+    ids.forEach(id => {
+      const skillDef = allSkills.find(s => s.id === id);
+      if (skillDef) {
+        const badge = document.createElement('div');
+        badge.className = 'hud-skill-badge';
+        badge.title = `${skillDef.name}: ${skillDef.desc}`;
+        badge.innerHTML = `<span class="icon">${skillDef.icon}</span><span class="name">${skillDef.name}</span>`;
+        this.dom.skillTray.appendChild(badge);
+      }
+    });
+  }
+
+  /**
+   * v2.0: 弹出 Roguelike 3 选 1 升级卡牌弹窗
+   * @param {Array<Object>} cards 
+   * @param {Function} onSelectCallback 
+   */
+  showRoguelikeCardsModal(cards, onSelectCallback) {
+    if (!this.dom.roguelikeModal || !this.dom.roguelikeCardsContainer) return;
+    this.dom.roguelikeCardsContainer.innerHTML = '';
+
+    cards.forEach((card, index) => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'rogue-card';
+      cardEl.setAttribute('data-skill-id', card.id);
+      cardEl.innerHTML = `
+        <div class="card-key-tag">[ ${index + 1} ]</div>
+        <div class="card-icon">${card.icon}</div>
+        <div class="card-title">${card.name}</div>
+        <div class="card-type-tag">${card.tag || '战术增益'}</div>
+        <div class="card-desc">${card.desc}</div>
+        <button class="btn btn-primary card-select-btn">装配此技能</button>
+      `;
+
+      cardEl.addEventListener('click', () => {
+        this.hideRoguelikeCardsModal();
+        if (typeof onSelectCallback === 'function') {
+          onSelectCallback(card);
+        }
+      });
+
+      this.dom.roguelikeCardsContainer.appendChild(cardEl);
+    });
+
+    this.dom.roguelikeModal.classList.remove('hidden');
+  }
+
+  hideRoguelikeCardsModal() {
+    if (this.dom.roguelikeModal) {
+      this.dom.roguelikeModal.classList.add('hidden');
+    }
+  }
+
   showAchievementToast(definition) {
     if (!this.dom.achievementToast) return;
     if (this.dom.toastTitle) this.dom.toastTitle.textContent = definition.name || '获得新成就';
@@ -2646,6 +3202,17 @@ class AchievementService {
       if (this.unlock('golden_fever')) newlyUnlocked.push('golden_fever');
     }
 
+
+    // 7. 绝境生还: 护盾免死救命 >= 1
+    if (session.shieldSavedCount >= 1) {
+      if (this.unlock('rogue_survivor')) newlyUnlocked.push('rogue_survivor');
+    }
+
+    // 8. 战术大师: 等级达到 Lv.4 且习得 >= 3 项技能
+    if (session.expState && session.expState.level >= 4 && session.acquiredSkills && session.acquiredSkills.size >= 3) {
+      if (this.unlock('deck_master')) newlyUnlocked.push('deck_master');
+    }
+
     return newlyUnlocked;
   }
 
@@ -2756,8 +3323,9 @@ class PreferenceService {
 // >>>>> File: js/application/GameCoordinator.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/GameCoordinator.js
- * @description: 游戏主协调器与循环驱动引擎 (v1.3: 穿墙折跃特效、Combo飘字、成就检测与HUD协同)
+ * @description: 游戏主协调器与循环驱动引擎 (v2.0: Roguelike 升级挂起、3选1抽卡、碎盾冲击波、相位触发)
  */
+
 
 
 
@@ -2780,7 +3348,7 @@ class InputBuffer {
     const last = this.queue[this.queue.length - 1];
     if (last) {
       const isSame = (last === direction || (last.dx === direction.dx && last.dy === direction.dy));
-    if (isSame || Direction.isOpposite(last, direction)) {
+      if (isSame || Direction.isOpposite(last, direction)) {
         return false;
       }
     }
@@ -2820,10 +3388,11 @@ class GameCoordinator {
     this.particleSystem = particleSystem;
     this.screenShaker = screenShaker;
 
+    this.skillRegistry = new SkillRegistry();
     this.session = null;
     this.inputBuffer = new InputBuffer(2);
     this.timerId = null;
-    this.lastTickTime = 0;
+    this.currentDrawnCards = []; // 当前待选卡牌
   }
 
   get state() {
@@ -2847,6 +3416,8 @@ class GameCoordinator {
     this.ui.updatePlayPauseButton(false);
     this.ui.updatePortalBadge(this.preference.portalMode);
     this.ui.updateComboHUD(0);
+    this.ui.updateExpHUD(this.session.expState);
+    this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
     this.ui.showReadyOverlay();
 
     if (this.particleSystem) {
@@ -2882,7 +3453,7 @@ class GameCoordinator {
   }
 
   resume() {
-    if (this.session && this.session.state === SessionState.PAUSED) {
+    if (this.session && (this.session.state === SessionState.PAUSED || this.session.state === SessionState.LEVEL_UP)) {
       this.session.resume();
       this.ui.hidePauseOverlay();
       this.ui.updatePlayPauseButton(true);
@@ -2920,13 +3491,69 @@ class GameCoordinator {
         const lastPending = this.inputBuffer.queue[this.inputBuffer.queue.length - 1];
         const currentEffective = lastPending || this.session.snake.direction;
 
-        if (!(currentEffective === direction || (currentEffective.dx === direction.dx && currentEffective.dy === direction.dy)) && !Direction.isOpposite(currentEffective, direction)) {
+        const isSame = (currentEffective === direction || (currentEffective.dx === direction.dx && currentEffective.dy === direction.dy));
+        if (!isSame && !Direction.isOpposite(currentEffective, direction)) {
           if (this.inputBuffer.push(direction)) {
             this.audio.playTurnSound();
           }
         }
       }
     }
+  }
+
+  /**
+   * 按空格键触发战术动作：就绪时开始，游戏中若已习得相位折跃则激活相位冲刺
+   */
+  handleActionKey() {
+    if (!this.session) return;
+    if (this.session.state === SessionState.READY) {
+      this.start();
+      return;
+    }
+    if (this.session.state === SessionState.PLAYING) {
+      if (this.session.acquiredSkills.has('phase_shift')) {
+        const activated = this.session.activatePhaseShift();
+        if (activated) {
+          this.audio.playPhaseSound();
+          if (this.particleSystem) {
+            this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#af52de');
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 处理升级卡牌快捷键 1/2/3
+   * @param {number} index 0, 1, 2
+   */
+  handleCardSelectKey(index) {
+    if (this.session && this.session.state === SessionState.LEVEL_UP) {
+      if (this.currentDrawnCards && this.currentDrawnCards[index]) {
+        this.selectSkillCard(this.currentDrawnCards[index]);
+      }
+    }
+  }
+
+  /**
+   * 玩家选定一张卡牌
+   * @param {Object} card 
+   */
+  selectSkillCard(card) {
+    if (!this.session || !card) return;
+    this.session.acquireSkill(card.id);
+    this.audio.playSkillSelectSound();
+
+    if (this.particleSystem) {
+      this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#ffd700');
+    }
+
+    this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
+    this.ui.hideRoguelikeCardsModal();
+    this.currentDrawnCards = [];
+
+    // 平滑恢复游戏时钟
+    this.resume();
   }
 
   scheduleNextTick() {
@@ -2966,7 +3593,7 @@ class GameCoordinator {
     // 2. 执行会话单步推演
     const stepResult = this.session.step(tickMs);
 
-    // 3. 穿墙折跃处理 (音画反馈)
+    // 3. 穿墙折跃处理
     if (stepResult.didWrap) {
       this.audio.playPortalSound();
       if (this.particleSystem && this.session.lastTeleport) {
@@ -2975,19 +3602,36 @@ class GameCoordinator {
       }
     }
 
-    // 4. 事件分支处理
+    // 4. 护盾碎裂冲击反馈
+    if (stepResult.shieldBroken) {
+      this.audio.playShieldBreakSound();
+      if (this.screenShaker) {
+        this.screenShaker.trigger(250, 8);
+      }
+      if (this.particleSystem) {
+        this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#00f3ff');
+      }
+      this.ui.updateSkillTray(this.session.acquiredSkills, this.skillRegistry.getAllSkills());
+    }
+
+    // 5. 事件分支处理
     if (stepResult.type === 'EAT') {
       this.handleEatEvent(stepResult);
+      if (stepResult.leveledUp) {
+        this.handleLevelUpEvent();
+        return; // 挂起，不安排下一步时钟
+      }
     } else if (stepResult.type === 'COLLISION') {
       this.handleCollisionEvent(stepResult);
       return;
     }
 
-    // 5. 更新 HUD 与飘字
+    // 6. 更新 HUD、EXP 进度与飘字
     this.ui.updateScore(this.session.score);
     this.ui.updateComboHUD(this.session.comboCount);
+    this.ui.updateExpHUD(this.session.expState);
 
-    // 6. 实时检测成就解锁
+    // 7. 实时检测成就解锁
     if (this.achievement) {
       const newly = this.achievement.checkSessionAchievements(this.session);
       newly.forEach(achId => {
@@ -2999,17 +3643,39 @@ class GameCoordinator {
       });
     }
 
-    // 7. 渲染视图
+    // 8. 渲染视图
     this.renderer.render(this.session);
 
-    // 8. 循环驱动
+    // 9. 循环驱动
     this.scheduleNextTick();
+  }
+
+  handleLevelUpEvent() {
+    this.clearTimer();
+    this.audio.playLevelUpSound();
+
+    if (this.particleSystem) {
+      this.particleSystem.spawnEatBurst(this.session.snake.head.x, this.session.snake.head.y, '#ffd700');
+    }
+
+    this.renderer.addFloatingText('⚡ LEVEL UP!', this.session.snake.head.x, this.session.snake.head.y - 1, true);
+    this.ui.updateExpHUD(this.session.expState);
+    this.renderer.render(this.session);
+
+    // 抽取 3 张卡牌
+    const cards = this.skillRegistry.drawThreeCards(Array.from(this.session.acquiredSkills));
+    this.currentDrawnCards = cards;
+
+    setTimeout(() => {
+      this.ui.showRoguelikeCardsModal(cards, (selectedCard) => {
+        this.selectSkillCard(selectedCard);
+      });
+    }, 200);
   }
 
   handleEatEvent(result) {
     const head = this.session.snake.head;
 
-    // 播放对应音效
     switch (result.foodType) {
       case FoodType.GOLDEN:
         this.audio.playGoldenEatSound();
@@ -3029,7 +3695,6 @@ class GameCoordinator {
         break;
     }
 
-    // 生成粒子喷射
     if (this.particleSystem) {
       const colorMap = {
         golden: '#ffd700',
@@ -3041,7 +3706,6 @@ class GameCoordinator {
       this.particleSystem.spawnEatBurst(head.x, head.y, colorMap[result.foodType] || '#00b894');
     }
 
-    // Combo 飘字添加
     if (result.comboCount >= 2) {
       const isFever = result.comboCount >= 4;
       const text = isFever 
@@ -3089,119 +3753,111 @@ class GameCoordinator {
 // >>>>> File: js/presentation/KeyboardHandler.js >>>>>
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/KeyboardHandler.js
- * @description: 键盘按键捕获与交互处理器 (v1.2: 增补 T 键昼夜主题快捷切换)
+ * @description: 键盘事件处理器 (v2.0: 支持升级卡牌 1/2/3 秒选与空格键激活相位折跃)
  */
 
 
 class KeyboardHandler {
-  constructor(coordinator) {
+  /**
+   * @param {Object} coordinator 
+   * @param {Object} uiManager 
+   * @param {Object} preferenceService 
+   */
+  constructor(coordinator, uiManager, preferenceService) {
     this.coordinator = coordinator;
-    this._onKeyDown = this._onKeyDown.bind(this);
-    this._bound = false;
+    this.uiManager = uiManager;
+    this.preferenceService = preferenceService;
+
+    this.init();
   }
 
-  bind() {
-    if (typeof window === 'undefined' || this._bound) return;
-    window.addEventListener('keydown', this._onKeyDown);
-    this._bound = true;
-  }
+  init() {
+    if (typeof window === 'undefined') return;
 
-  unbind() {
-    if (typeof window === 'undefined' || !this._bound) return;
-    window.removeEventListener('keydown', this._onKeyDown);
-    this._bound = false;
-  }
+    window.addEventListener('keydown', (e) => {
+      // 避免输入法或弹窗文本输入时捕获游戏按键
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+        return;
+      }
 
-  _onKeyDown(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-      return;
-    }
+      const key = e.key.toLowerCase();
 
-    const key = e.code || e.key;
+      // v2.0: 升级选卡数字键 1 / 2 / 3
+      if (['1', '2', '3'].includes(key)) {
+        if (this.coordinator.state === 'LEVEL_UP') {
+          e.preventDefault();
+          this.coordinator.handleCardSelectKey(parseInt(key, 10) - 1);
+          return;
+        }
+      }
 
-    switch (key) {
-      case 'ArrowUp':
-      case 'KeyW':
-      case 'w':
-      case 'W':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.UP);
-        break;
+      // 移动方向按键
+      switch (key) {
+        case 'arrowup':
+        case 'w':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.UP);
+          break;
+        case 'arrowdown':
+        case 's':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.DOWN);
+          break;
+        case 'arrowleft':
+        case 'a':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.LEFT);
+          break;
+        case 'arrowright':
+        case 'd':
+          e.preventDefault();
+          this.coordinator.handleDirectionInput(Direction.RIGHT);
+          break;
 
-      case 'ArrowDown':
-      case 'KeyS':
-      case 's':
-      case 'S':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.DOWN);
-        break;
+        case ' ': // 空格键：开始 / 暂停 / 相位冲刺
+          e.preventDefault();
+          if (this.coordinator.state === 'READY') {
+            this.coordinator.start();
+          } else if (this.coordinator.state === 'PLAYING') {
+            // 若习得相位折跃，空格优先触发冲刺；否则切换暂停
+            if (this.coordinator.session && this.coordinator.session.acquiredSkills.has('phase_shift')) {
+              this.coordinator.handleActionKey();
+            } else {
+              this.coordinator.togglePlayPause();
+            }
+          } else {
+            this.coordinator.togglePlayPause();
+          }
+          break;
 
-      case 'ArrowLeft':
-      case 'KeyA':
-      case 'a':
-      case 'A':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.LEFT);
-        break;
+        case 'p': // P 键：专门暂停/恢复
+          e.preventDefault();
+          this.coordinator.togglePlayPause();
+          break;
 
-      case 'ArrowRight':
-      case 'KeyD':
-      case 'd':
-      case 'D':
-        e.preventDefault();
-        this.coordinator.queueDirection(Direction.RIGHT);
-        break;
-
-      case 'Space':
-      case ' ':
-        e.preventDefault();
-        if (this.coordinator.state === 'READY') {
-          this.coordinator.start();
-        } else if (this.coordinator.state === 'PLAYING') {
-          this.coordinator.pause();
-        } else if (this.coordinator.state === 'PAUSED') {
-          this.coordinator.resume();
-        } else if (this.coordinator.state === 'GAME_OVER' || this.coordinator.state === 'VICTORY') {
+        case 'r': // 重启
+          e.preventDefault();
           this.coordinator.restart();
-        }
-        break;
+          break;
 
-      case 'KeyP':
-      case 'p':
-      case 'P':
-        e.preventDefault();
-        if (this.coordinator.state === 'PLAYING') {
-          this.coordinator.pause();
-        } else if (this.coordinator.state === 'PAUSED') {
-          this.coordinator.resume();
-        }
-        break;
+        case 't': // 快捷切换昼夜
+          e.preventDefault();
+          if (this.uiManager.dom.btnThemeToggle) {
+            this.uiManager.dom.btnThemeToggle.click();
+          }
+          break;
 
-      case 'KeyR':
-      case 'r':
-      case 'R':
-        e.preventDefault();
-        this.coordinator.restart();
-        break;
+        case 'm': // 快捷切换音乐
+          e.preventDefault();
+          if (this.uiManager.dom.btnBgm) {
+            this.uiManager.dom.btnBgm.click();
+          }
+          break;
 
-      case 'KeyM':
-      case 'm':
-      case 'M':
-        e.preventDefault();
-        this.coordinator.toggleBgm();
-        break;
-
-      // v1.2 增补：T 键快速切换昼夜主题
-      case 'KeyT':
-      case 't':
-      case 'T':
-        e.preventDefault();
-        this.coordinator.toggleTheme();
-        break;
-
-      default:
-        break;
-    }
+        default:
+          break;
+      }
+    });
   }
 }
 

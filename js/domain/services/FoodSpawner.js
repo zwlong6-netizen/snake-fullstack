@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/services/FoodSpawner.js
- * @description: 食物防刷在蛇身的安全随机生成算法 (v1.2 道具权重抽奖轮盘)
+ * @description: 食物防刷在蛇身的安全随机生成算法 (v2.0: 支持 MIDAS 点石成金技能高分道具翻倍)
  */
 import { CellCoordinate } from '../models/CellCoordinate.js';
 import { Food, FoodType } from '../models/Food.js';
@@ -14,8 +14,8 @@ export class FoodSpawner {
     this.gridWidth = gridWidth;
     this.gridHeight = gridHeight;
 
-    // 道具权重生成概率配置表: 普通 80%, 金苹果 10% (限时80 ticks), 加速果 5%, 减速果 3%, 修剪剪刀 2%
-    this.weights = [
+    // 默认道具权重: 普通 80%, 金苹果 10% (限时80 ticks), 加速果 5%, 减速果 3%, 修剪剪刀 2%
+    this.baseWeights = [
       { type: FoodType.APPLE, weight: 80, ttl: 0 },
       { type: FoodType.GOLDEN, weight: 10, ttl: 80 },
       { type: FoodType.SPEED_UP, weight: 5, ttl: 0 },
@@ -24,11 +24,6 @@ export class FoodSpawner {
     ];
   }
 
-  /**
-   * 获取所有未被蛇身占据的可用坐标
-   * @param {Object} snake 
-   * @returns {CellCoordinate[]}
-   */
   _getAvailableCells(snake) {
     const occupiedSet = new Set();
     if (snake && snake.segments) {
@@ -50,41 +45,55 @@ export class FoodSpawner {
 
   /**
    * 随机抽取一种食物类型配置
+   * @param {boolean} [hasMidas=false] 是否激活点石成金技能
    * @returns {{type: string, ttl: number}}
    */
-  _pickRandomItemConfig() {
-    const totalWeight = this.weights.reduce((sum, item) => sum + item.weight, 0);
+  _pickRandomItemConfig(hasMidas = false) {
+    let weights = this.baseWeights.map(w => ({ ...w }));
+    if (hasMidas) {
+      // 点石成金：特殊道具权重翻倍
+      weights = weights.map(w => {
+        if (w.type !== FoodType.APPLE) {
+          return { ...w, weight: w.weight * 2 };
+        }
+        return w;
+      });
+    }
+
+    const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0);
     let rand = Math.random() * totalWeight;
-    for (const item of this.weights) {
+    for (const item of weights) {
       if (rand < item.weight) {
         return item;
       }
       rand -= item.weight;
     }
-    return this.weights[0];
+    return weights[0];
   }
 
   /**
-   * 在剩余可用空网格中随机选取并实例化 Food
-   * @param {Object} snake
-   * @param {string} [forceType=null] 允许指定生成的食物类型（测试或保底使用）
-   * @returns {Food|null} 当占满全屏时返回 null 表示通关
+   * 安全生成下一颗食物
+   * @param {Object} snake 
+   * @param {string} [forceType=null] 
+   * @param {boolean} [hasMidas=false] 
+   * @returns {Food}
    */
-  spawn(snake, forceType = null) {
+  spawn(snake, forceType = null, hasMidas = false) {
     const availableCells = this._getAvailableCells(snake);
     if (availableCells.length === 0) {
-      return null;
+      return new Food(new CellCoordinate(0, 0), FoodType.APPLE);
     }
 
     const randomIndex = Math.floor(Math.random() * availableCells.length);
     const chosenCoord = availableCells[randomIndex];
 
     if (forceType) {
-      const match = this.weights.find(w => w.type === forceType) || { type: forceType, ttl: 0 };
-      return new Food(chosenCoord, match.type, match.ttl);
+      const matched = this.baseWeights.find(w => w.type === forceType);
+      const ttl = matched ? matched.ttl : 0;
+      return new Food(chosenCoord, forceType, ttl);
     }
 
-    const itemConfig = this._pickRandomItemConfig();
+    const itemConfig = this._pickRandomItemConfig(hasMidas);
     return new Food(chosenCoord, itemConfig.type, itemConfig.ttl);
   }
 }

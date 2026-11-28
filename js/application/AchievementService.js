@@ -92,6 +92,17 @@ export class AchievementService {
       if (this.unlock('golden_fever')) newlyUnlocked.push('golden_fever');
     }
 
+
+    // 7. 绝境生还: 护盾免死救命 >= 1
+    if (session.shieldSavedCount >= 1) {
+      if (this.unlock('rogue_survivor')) newlyUnlocked.push('rogue_survivor');
+    }
+
+    // 8. 战术大师: 等级达到 Lv.4 且习得 >= 3 项技能
+    if (session.expState && session.expState.level >= 4 && session.acquiredSkills && session.acquiredSkills.size >= 3) {
+      if (this.unlock('deck_master')) newlyUnlocked.push('deck_master');
+    }
+
     return newlyUnlocked;
   }
 

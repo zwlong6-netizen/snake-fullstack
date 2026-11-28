@@ -846,3 +846,109 @@
   version: "v1.3.0"
   status: Done
   note: 贪吃蛇单机网页版 v1.3（趣味特性增强版）正式发布交付。
+
+- id: evt-20261128-080
+  timestamp: 2026-11-28T11:13:45+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: Release
+  to-stage: S1-S2-Minor
+  payload:
+    mode: "minor"
+    iteration: "v2.0"
+    features: ["roguelike-exp", "skill-selection-3cards", "shield-magnet-phase"]
+  note: 启动 v2.0 重磅肉鸽模式迭代，老板明确批示按 🟢 轻量迭代档 (Minor) 极速推进。
+
+- id: evt-20261128-081
+  timestamp: 2026-11-28T11:13:50+08:00
+  type: task-dispatch
+  actor: pm
+  to: 方案架构师（周瑜）
+  task-doc: docs/tasks/task-S1S2-snake-v2.0-roguelike-design.md
+  task-id: "TASK-20261128-026"
+  note: 派发 v2.0 Roguelike 技能体系设计任务给方案架构师（周瑜）。
+
+- id: evt-20261128-082
+  timestamp: 2026-11-28T11:15:00+08:00
+  type: task-handback
+  actor: 方案架构师（周瑜）
+  from: 方案架构师（周瑜）
+  artifact: docs/design/snake-web-v2.0-roguelike-spec.md
+  task-id: "TASK-20261128-026"
+  note: S1/S2 轻量一体化 Roguelike 技能体系设计说明书交付完成。
+
+- id: evt-20261128-083
+  timestamp: 2026-11-28T11:15:20+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S1-S2-Minor
+  to-stage: S3-Minor
+  payload:
+    spec-doc: docs/design/snake-web-v2.0-roguelike-spec.md
+    mode: "minor"
+    iteration: "v2.0"
+  note: 绿色轻量通道直通 S3 开发阶段（免冗余门禁）。
+
+- id: evt-20261128-084
+  timestamp: 2026-11-28T11:15:25+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-snake-v2.0-roguelike-implementation.md
+  task-id: "TASK-20261128-027"
+  note: 派发 v2.0 Roguelike 肉鸽技能体系开发、单测扩充与纯内联单文件构建任务给开发工程师（关羽）。
+
+- id: evt-20261128-085
+  timestamp: 2026-11-28T11:21:00+08:00
+  type: task-handback
+  actor: 开发工程师（关羽）
+  from: 开发工程师（关羽）
+  artifact: js/**, css/**, snake-standalone.html, docs/testing/snake-v2.0-unit-test-report.md
+  task-id: "TASK-20261128-027"
+  note: S3/S4 编码开发、单测扩充（213项 100% 全绿）与 100% 纯内联 standalone 构建交付完成。
+
+- id: evt-20261128-086
+  timestamp: 2026-11-28T11:22:00+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S3-Minor
+  to-stage: S6-Minor
+  payload:
+    unit-report: docs/testing/snake-v2.0-unit-test-report.md
+    mode: "minor"
+    iteration: "v2.0"
+  note: 绿色通道直通 S6 轻量测试验收阶段。
+
+- id: evt-20261128-087
+  timestamp: 2026-11-28T11:22:10+08:00
+  type: task-dispatch
+  actor: pm
+  to: 测试工程师（赵云）
+  task-doc: docs/tasks/task-S6-snake-v2.0-roguelike-testing.md
+  task-id: "TASK-20261128-028"
+  note: 派发 v2.0 Roguelike 肉鸽技能体系系统验收与离线双击实测任务给测试工程师（赵云）。
+
+- id: evt-20261128-088
+  timestamp: 2026-11-28T11:23:00+08:00
+  type: task-handback
+  actor: 测试工程师（赵云）
+  from: 测试工程师（赵云）
+  artifact: docs/testing/snake-web-v2.0-test-summary.md
+  task-id: "TASK-20261128-028"
+  note: S6 轻量验收交付完成，结论为 Pass（213/213 单测全绿，Roguelike EXP升级抽卡、5大技能流派、HUD槽位及纯内联单文件双击完全正常，Blocker=0, Major=0）。
+
+- id: evt-20261128-089
+  timestamp: 2026-11-28T11:23:30+08:00
+  type: sign-off
+  actor: pm
+  artifact: docs/testing/snake-web-v2.0-test-summary.md
+  decision: approved
+  note: 项目经理（刘备）完成 v2.0 重大迭代双签确认，批准正式发布上线。
+
+- id: evt-20261128-090
+  timestamp: 2026-11-28T11:23:40+08:00
+  type: release
+  actor: pm
+  version: "v2.0.0"
+  status: Done
+  note: 贪吃蛇单机网页版 v2.0（Roguelike 肉鸽随机技能构筑重磅版）正式交付发布。

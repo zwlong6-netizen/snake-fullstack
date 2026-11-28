@@ -162,7 +162,13 @@ export class CanvasRenderer {
       this.renderSnake(session.snake, cellWidth, cellHeight, palette);
     }
 
-    // 5. 绘制 Combo 飘字
+
+    // 5. v2.0 Roguelike 特效绘制 (磁力力场圈、能量护盾光泡、相位虚化)
+    if (session.snake) {
+      this.renderRoguelikeFX(session, cellWidth, cellHeight);
+    }
+
+    // 6. 绘制 Combo 飘字
     this.renderFloatingTexts();
   }
 
@@ -447,4 +453,52 @@ export class CanvasRenderer {
     }
     return color1;
   }
+
+  renderRoguelikeFX(session, cellWidth, cellHeight) {
+    const head = session.snake.head;
+    const hx = head.x * cellWidth + cellWidth / 2;
+    const hy = head.y * cellHeight + cellHeight / 2;
+
+    this.ctx.save();
+
+    // 1. 磁力领域光环 (展开 2 格范围波纹)
+    if (session.hasMagnet) {
+      const radius = cellWidth * 2.5;
+      const pulse = Math.sin(Date.now() / 250) * 4;
+      this.ctx.strokeStyle = 'rgba(0, 243, 255, 0.25)';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.setLineDash([4, 4]);
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, radius + pulse, 0, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.setLineDash([]);
+    }
+
+    // 2. 能量护盾发光保护罩
+    if (session.hasShield || session.invincibleTicks > 0) {
+      const shieldRadius = Math.max(cellWidth, cellHeight) * 0.85;
+      const pulse = Math.sin(Date.now() / 150) * 2;
+      this.ctx.strokeStyle = session.invincibleTicks > 0 ? '#ffea00' : '#00f3ff';
+      this.ctx.shadowColor = session.invincibleTicks > 0 ? '#ffea00' : '#00f3ff';
+      this.ctx.shadowBlur = 12;
+      this.ctx.lineWidth = 2.5;
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, shieldRadius + pulse, 0, Math.PI * 2);
+      this.ctx.stroke();
+    }
+
+    // 3. 相位折跃虚化高光波
+    if (session.phaseActiveTicks > 0) {
+      this.ctx.strokeStyle = '#af52de';
+      this.ctx.shadowColor = '#af52de';
+      this.ctx.shadowBlur = 15;
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.arc(hx, hy, cellWidth * 1.2, 0, Math.PI * 2);
+      this.ctx.stroke();
+    }
+
+    this.ctx.restore();
+  }
+
 }

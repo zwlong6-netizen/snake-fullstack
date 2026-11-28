@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>贪吃蛇单机网页版 · Snake Web v1.3</title>
+  <title>贪吃蛇单机网页版 · Snake Web v2.0</title>
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/responsive.css">
@@ -13,7 +13,7 @@
     <!-- 顶部状态与功能栏 -->
     <header id="top-header">
       <div class="header-left">
-        <h1 class="logo">SNAKE <span class="version-tag">v1.3</span></h1>
+        <h1 class="logo">SNAKE <span class="version-tag">v2.0</span></h1>
         <span id="hud-portal-badge" class="badge portal-badge hidden" title="穿墙环形空间已开启">🌀 穿墙</span>
         <span id="hud-combo-badge" class="badge combo-badge hidden">⚡ Combo x2</span>
       </div>
@@ -28,6 +28,19 @@
         </div>
       </div>
     </header>
+
+    <!-- v2.0 Roguelike EXP 经验条与技能托盘 -->
+    <div id="roguelike-hud-bar">
+      <div class="exp-hud-wrapper">
+        <span id="exp-level-text" class="exp-level-badge">Lv.1</span>
+        <div class="exp-track">
+          <div id="exp-bar-fill" class="exp-fill" style="width: 0%;"></div>
+        </div>
+        <span id="exp-value-text" class="exp-val">0 / 30 EXP</span>
+      </div>
+      <div id="hud-skill-tray" class="hud-skill-tray"></div>
+    </div>
+
 
     <!-- 快捷操作工具条 -->
     <nav id="toolbar">
@@ -47,7 +60,7 @@
 
       <!-- 待机就绪遮罩 -->
       <div id="ready-overlay" class="overlay">
-        <h2>SNAKE WEB v1.3</h2>
+        <h2>SNAKE WEB v2.0</h2>
         <p>按空格键或点击【开始】启动</p>
       </div>
 
@@ -196,6 +209,75 @@
       <div class="modal-footer">
         <button id="btn-close-settings-footer" class="btn btn-primary" onclick="document.getElementById('settings-modal').classList.add('hidden')">完成</button>
       </div>
+    </div>
+  </div>
+
+  
+  <!-- v2.0 Roguelike 3选1 作战技能抽取卡牌弹窗 -->
+  <div id="roguelike-modal" class="modal-backdrop hidden">
+    <div class="modal-content modal-roguelike">
+      <div class="rogue-header">
+        <div class="rogue-tag">TACTICAL UPGRADE</div>
+        <h2>⚡ 战术技能 3 选 1</h2>
+        <p class="rogue-sub">选择一项核心技能装配，或按键盘 [1] [2] [3] 秒选</p>
+      </div>
+      <div id="roguelike-cards-container" class="rogue-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
+  
+  <!-- v2.0 Roguelike 3选1 作战技能抽取卡牌弹窗 -->
+  <div id="roguelike-modal" class="modal-backdrop hidden">
+    <div class="modal-content modal-roguelike">
+      <div class="rogue-header">
+        <div class="rogue-tag">TACTICAL UPGRADE</div>
+        <h2>⚡ 战术技能 3 选 1</h2>
+        <p class="rogue-sub">选择一项核心技能装配，或按键盘 [1] [2] [3] 秒选</p>
+      </div>
+      <div id="roguelike-cards-container" class="rogue-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
+  
+  <!-- v2.0 Roguelike 3选1 作战技能抽取卡牌弹窗 -->
+  <div id="roguelike-modal" class="modal-backdrop hidden">
+    <div class="modal-content modal-roguelike">
+      <div class="rogue-header">
+        <div class="rogue-tag">TACTICAL UPGRADE</div>
+        <h2>⚡ 战术技能 3 选 1</h2>
+        <p class="rogue-sub">选择一项核心技能装配，或按键盘 [1] [2] [3] 秒选</p>
+      </div>
+      <div id="roguelike-cards-container" class="rogue-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
+  
+  <!-- v2.0 Roguelike 3选1 作战技能抽取卡牌弹窗 -->
+  <div id="roguelike-modal" class="modal-backdrop hidden">
+    <div class="modal-content modal-roguelike">
+      <div class="rogue-header">
+        <div class="rogue-tag">TACTICAL UPGRADE</div>
+        <h2>⚡ 战术技能 3 选 1</h2>
+        <p class="rogue-sub">选择一项核心技能装配，或按键盘 [1] [2] [3] 秒选</p>
+      </div>
+      <div id="roguelike-cards-container" class="rogue-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 本地双击与现代 ESM 智能双模兼容加载器 -->
+  
+  <!-- v2.0 Roguelike 3选1 作战技能抽取卡牌弹窗 -->
+  <div id="roguelike-modal" class="modal-backdrop hidden">
+    <div class="modal-content modal-roguelike">
+      <div class="rogue-header">
+        <div class="rogue-tag">TACTICAL UPGRADE</div>
+        <h2>⚡ 战术技能 3 选 1</h2>
+        <p class="rogue-sub">选择一项核心技能装配，或按键盘 [1] [2] [3] 秒选</p>
+      </div>
+      <div id="roguelike-cards-container" class="rogue-cards-grid"></div>
     </div>
   </div>
 
