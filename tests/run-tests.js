@@ -55,7 +55,7 @@ function wrapAssert(baseAssert) {
 
 async function main() {
   console.log('====================================================');
-  console.log('   贪吃蛇网站 v1.1 全模块自动化测试套件 (Test Suite)  ');
+  console.log('   贪吃蛇网站 v1.3 全模块自动化测试套件 (Test Suite)  ');
   console.log('====================================================\n');
 
   const wrapped = wrapAssert(assert);

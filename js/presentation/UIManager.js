@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/presentation/UIManager.js
- * @description: DOM 界面管理与控制 (v1.2: 增补昼夜模式快速切换按钮及图标联动)
+ * @description: DOM 界面管理与控制 (v1.3: 穿墙状态Badge、Combo HUD、成就解锁Toast、成就看板Modal)
  */
 export class UIManager {
   constructor() {
@@ -17,94 +17,191 @@ export class UIManager {
       btnRestart: document.getElementById('btn-restart'),
       btnMute: document.getElementById('btn-mute'),
       btnBgm: document.getElementById('btn-bgm'),
-      btnThemeToggle: document.getElementById('btn-theme-toggle'), // v1.2 增补昼夜切换
-      btnLeaderboard: document.getElementById('btn-leaderboard'),
+      btnThemeToggle: document.getElementById('btn-theme-toggle'),
       btnSettings: document.getElementById('btn-settings'),
+      btnLeaderboard: document.getElementById('btn-leaderboard'),
+      btnAchievements: document.getElementById('btn-achievements'),
 
+      // 遮罩层
       readyOverlay: document.getElementById('ready-overlay'),
       pauseOverlay: document.getElementById('pause-overlay'),
 
+      // 弹窗
       gameOverModal: document.getElementById('gameover-modal'),
       modalTitle: document.getElementById('modal-title'),
+      modalReason: document.getElementById('modal-reason'),
       modalFinalScore: document.getElementById('modal-final-score'),
-      rankFormContainer: document.getElementById('rank-form-container'),
-      playerNameInput: document.getElementById('player-name-input'),
-      btnSubmitRank: document.getElementById('btn-submit-rank'),
+      inputPlayerName: document.getElementById('input-player-name'),
+      btnSaveScore: document.getElementById('btn-save-score'),
       btnPlayAgain: document.getElementById('btn-play-again'),
 
       leaderboardModal: document.getElementById('leaderboard-modal'),
       leaderboardList: document.getElementById('leaderboard-list'),
-      btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
       btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
+      btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
 
       settingsModal: document.getElementById('settings-modal'),
+      btnCloseSettings: document.getElementById('btn-close-settings'),
       selectTheme: document.getElementById('select-theme'),
+      selectSkin: document.getElementById('select-skin'),
       selectDifficulty: document.getElementById('select-difficulty'),
       toggleSound: document.getElementById('toggle-sound'),
       toggleBgm: document.getElementById('toggle-bgm'),
-      btnCloseSettings: document.getElementById('btn-close-settings'),
+      togglePortal: document.getElementById('toggle-portal'),
 
-      mobileControls: document.getElementById('mobile-controls')
+      achievementsModal: document.getElementById('achievements-modal'),
+      achievementsList: document.getElementById('achievements-list'),
+      btnCloseAchievements: document.getElementById('btn-close-achievements'),
+
+      // v1.3: 连击与状态 HUD
+      hudPortalBadge: document.getElementById('hud-portal-badge'),
+      hudComboBadge: document.getElementById('hud-combo-badge'),
+      achievementToast: document.getElementById('achievement-toast'),
+      toastTitle: document.getElementById('toast-title'),
+      toastDesc: document.getElementById('toast-desc'),
+      toastIcon: document.getElementById('toast-icon')
     };
   }
 
-  updateScoreboard(currentScore, highScore) {
+  updateScore(score) {
     if (this.dom.scoreValue) {
-      this.dom.scoreValue.textContent = String(currentScore);
-      this.dom.scoreValue.classList.remove('score-bump');
-      void this.dom.scoreValue.offsetWidth;
-      this.dom.scoreValue.classList.add('score-bump');
+      this.dom.scoreValue.textContent = String(score);
     }
+  }
+
+  updateHighScore(highScore) {
     if (this.dom.highScoreValue) {
       this.dom.highScoreValue.textContent = String(highScore);
     }
   }
 
-  onGameStateChange(state) {
+  updatePlayPauseButton(isPlaying) {
     if (this.dom.btnPlayPause) {
-      if (state === 'PLAYING') {
-        this.dom.btnPlayPause.textContent = '暂停 (P)';
-        this.dom.btnPlayPause.setAttribute('aria-label', '暂停游戏');
-      } else if (state === 'PAUSED') {
-        this.dom.btnPlayPause.textContent = '继续 (P)';
-        this.dom.btnPlayPause.setAttribute('aria-label', '继续游戏');
-      } else {
-        this.dom.btnPlayPause.textContent = '开始 (空格)';
-        this.dom.btnPlayPause.setAttribute('aria-label', '开始游戏');
-      }
-    }
-
-    if (this.dom.readyOverlay) {
-      this.dom.readyOverlay.classList.toggle('hidden', state !== 'READY');
-    }
-    if (this.dom.pauseOverlay) {
-      this.dom.pauseOverlay.classList.toggle('hidden', state !== 'PAUSED');
+      this.dom.btnPlayPause.textContent = isPlaying ? '⏸ 暂停' : '▶ 开始';
     }
   }
 
-  showGameOverModal({ isVictory, score, isEligible, defaultName = 'Player 1' }) {
-    if (!this.dom.gameOverModal) return;
-
-    if (this.dom.modalTitle) {
-      this.dom.modalTitle.textContent = isVictory ? '🏆 恭喜通关！' : '💀 游戏结束 (Game Over)';
+  updateMuteButton(soundEnabled) {
+    if (this.dom.btnMute) {
+      this.dom.btnMute.textContent = soundEnabled ? '🔊 音效:开' : '🔇 音效:关';
     }
-    if (this.dom.modalFinalScore) {
-      this.dom.modalFinalScore.textContent = String(score);
-    }
+  }
 
-    if (this.dom.rankFormContainer) {
-      if (isEligible) {
-        this.dom.rankFormContainer.classList.remove('hidden');
-        if (this.dom.playerNameInput) {
-          this.dom.playerNameInput.value = defaultName;
-          setTimeout(() => this.dom.playerNameInput.focus(), 100);
-        }
+  updateBgmButton(bgmEnabled) {
+    if (this.dom.btnBgm) {
+      this.dom.btnBgm.textContent = bgmEnabled ? '🎵 音乐:开' : '🔇 音乐:关';
+    }
+  }
+
+  updateThemeButton(themeName) {
+    if (this.dom.btnThemeToggle) {
+      this.dom.btnThemeToggle.textContent = (themeName === 'day') ? '☀️ 浅色' : '🌙 深色';
+    }
+  }
+
+  updatePortalBadge(isPortal) {
+    if (this.dom.hudPortalBadge) {
+      if (isPortal) {
+        this.dom.hudPortalBadge.classList.remove('hidden');
       } else {
-        this.dom.rankFormContainer.classList.add('hidden');
+        this.dom.hudPortalBadge.classList.add('hidden');
       }
     }
+  }
 
-    this.dom.gameOverModal.classList.remove('hidden');
+  updateComboHUD(comboCount) {
+    if (this.dom.hudComboBadge) {
+      if (comboCount >= 2) {
+        this.dom.hudComboBadge.classList.remove('hidden');
+        if (comboCount >= 4) {
+          this.dom.hudComboBadge.textContent = `🔥 FEVER x${comboCount}`;
+          this.dom.hudComboBadge.classList.add('fever');
+        } else {
+          this.dom.hudComboBadge.textContent = `⚡ Combo x${comboCount}`;
+          this.dom.hudComboBadge.classList.remove('fever');
+        }
+      } else {
+        this.dom.hudComboBadge.classList.add('hidden');
+      }
+    }
+  }
+
+  /**
+   * 弹出成就解锁 Toast 通知
+   * @param {Object} definition 
+   */
+  showAchievementToast(definition) {
+    if (!this.dom.achievementToast) return;
+    if (this.dom.toastTitle) this.dom.toastTitle.textContent = definition.name || '获得新成就';
+    if (this.dom.toastDesc) this.dom.toastDesc.textContent = definition.desc || '';
+    if (this.dom.toastIcon) this.dom.toastIcon.textContent = definition.icon || '🏆';
+
+    this.dom.achievementToast.classList.remove('hidden');
+    this.dom.achievementToast.classList.add('show');
+
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this.dom.achievementToast.classList.remove('show');
+      setTimeout(() => this.dom.achievementToast.classList.add('hidden'), 300);
+    }, 3200);
+  }
+
+  showAchievementsModal(achievements) {
+    if (!this.dom.achievementsModal) return;
+    if (this.dom.achievementsList) {
+      this.dom.achievementsList.innerHTML = '';
+      achievements.forEach(item => {
+        const row = document.createElement('div');
+        row.className = `achievement-item ${item.unlocked ? 'unlocked' : 'locked'}`;
+        row.innerHTML = `
+          <div class="ach-icon">${item.icon || '🏆'}</div>
+          <div class="ach-info">
+            <div class="ach-name">${item.name} <span class="ach-status">${item.unlocked ? '✓ 已达成' : '🔒 未解锁'}</span></div>
+            <div class="ach-desc">${item.desc}</div>
+          </div>
+        `;
+        this.dom.achievementsList.appendChild(row);
+      });
+    }
+    this.dom.achievementsModal.classList.remove('hidden');
+  }
+
+  hideAchievementsModal() {
+    if (this.dom.achievementsModal) {
+      this.dom.achievementsModal.classList.add('hidden');
+    }
+  }
+
+  showReadyOverlay() {
+    if (this.dom.readyOverlay) this.dom.readyOverlay.classList.remove('hidden');
+    if (this.dom.pauseOverlay) this.dom.pauseOverlay.classList.add('hidden');
+  }
+
+  hideReadyOverlay() {
+    if (this.dom.readyOverlay) this.dom.readyOverlay.classList.add('hidden');
+  }
+
+  showPauseOverlay() {
+    if (this.dom.pauseOverlay) this.dom.pauseOverlay.classList.remove('hidden');
+  }
+
+  hidePauseOverlay() {
+    if (this.dom.pauseOverlay) this.dom.pauseOverlay.classList.add('hidden');
+  }
+
+  showGameOverModal(reason, score, defaultName = 'Player 1') {
+    if (this.dom.gameOverModal) {
+      if (this.dom.modalReason) {
+        this.dom.modalReason.textContent = reason === 'WALL' ? '💥 撞击墙壁，游戏结束！' : '💥 咬中自身，游戏结束！';
+      }
+      if (this.dom.modalFinalScore) {
+        this.dom.modalFinalScore.textContent = String(score);
+      }
+      if (this.dom.inputPlayerName) {
+        this.dom.inputPlayerName.value = defaultName;
+      }
+      this.dom.gameOverModal.classList.remove('hidden');
+    }
   }
 
   hideGameOverModal() {
@@ -113,46 +210,28 @@ export class UIManager {
     }
   }
 
-  showLeaderboardModal(list) {
-    if (!this.dom.leaderboardModal || !this.dom.leaderboardList) return;
-
-    this.dom.leaderboardList.innerHTML = '';
-
-    if (!list || list.length === 0) {
-      const emptyLi = document.createElement('li');
-      emptyLi.className = 'leaderboard-empty';
-      emptyLi.textContent = '暂无记录，快去创造佳绩吧！';
-      this.dom.leaderboardList.appendChild(emptyLi);
-    } else {
-      list.forEach((item, index) => {
-        const li = document.createElement('li');
-        li.className = 'leaderboard-item';
-
-        const rankSpan = document.createElement('span');
-        rankSpan.className = 'rank-num';
-        rankSpan.textContent = `#${index + 1}`;
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'player-name';
-        nameSpan.textContent = item.playerName || 'Unknown';
-
-        const diffSpan = document.createElement('span');
-        diffSpan.className = 'difficulty-tag';
-        diffSpan.textContent = (item.difficulty || 'normal').toUpperCase();
-
-        const scoreSpan = document.createElement('span');
-        scoreSpan.className = 'score-num';
-        scoreSpan.textContent = `${item.score} 分`;
-
-        li.appendChild(rankSpan);
-        li.appendChild(nameSpan);
-        li.appendChild(diffSpan);
-        li.appendChild(scoreSpan);
-
-        this.dom.leaderboardList.appendChild(li);
-      });
+  showLeaderboardModal(leaderboard = []) {
+    if (!this.dom.leaderboardModal) return;
+    if (this.dom.leaderboardList) {
+      this.dom.leaderboardList.innerHTML = '';
+      if (leaderboard.length === 0) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'leaderboard-empty';
+        emptyLi.textContent = '暂无英雄战报，快开始一局吧！';
+        this.dom.leaderboardList.appendChild(emptyLi);
+      } else {
+        leaderboard.forEach((item, index) => {
+          const li = document.createElement('li');
+          li.className = 'leaderboard-item';
+          li.innerHTML = `
+            <span class="rank">#${index + 1}</span>
+            <span class="player-name">${this.escapeHtml(item.playerName)}</span>
+            <span class="score">${item.score} 分</span>
+          `;
+          this.dom.leaderboardList.appendChild(li);
+        });
+      }
     }
-
     this.dom.leaderboardModal.classList.remove('hidden');
   }
 
@@ -174,25 +253,14 @@ export class UIManager {
     }
   }
 
-  updateMuteButton(soundEnabled) {
-    if (this.dom.btnMute) {
-      this.dom.btnMute.textContent = soundEnabled ? '🔊' : '🔇';
-      this.dom.btnMute.setAttribute('aria-label', soundEnabled ? '点击静音音效' : '点击开启音效');
-    }
-  }
-
-  updateBgmButton(bgmEnabled) {
-    if (this.dom.btnBgm) {
-      this.dom.btnBgm.textContent = bgmEnabled ? '🎵' : '🔇';
-      this.dom.btnBgm.setAttribute('aria-label', bgmEnabled ? '点击静音背景音乐 (M)' : '点击开启背景音乐 (M)');
-    }
-  }
-
-  updateThemeButton(currentTheme) {
-    if (this.dom.btnThemeToggle) {
-      const isDay = currentTheme === 'day';
-      this.dom.btnThemeToggle.textContent = isDay ? '☀️' : '🌙';
-      this.dom.btnThemeToggle.setAttribute('aria-label', isDay ? '当前为白天模式，点击切换黑夜 (T)' : '当前为黑夜模式，点击切换白天 (T)');
-    }
+  escapeHtml(str) {
+    if (typeof str !== 'string') return '';
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[m]));
   }
 }

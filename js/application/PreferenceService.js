@@ -1,7 +1,9 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/application/PreferenceService.js
- * @description: 用户偏好用例服务 (v1.2 支持昼夜主题扩展与快速切换)
+ * @description: 用户偏好用例服务 (v1.3: 增补穿墙模式与个性化皮肤)
  */
+import { SKINS } from '../common/Constants.js';
+
 export class PreferenceService {
   constructor(storageAdapter) {
     this._storage = storageAdapter;
@@ -32,6 +34,14 @@ export class PreferenceService {
     return this._preferences.lastPlayerName || 'Player 1';
   }
 
+  get portalMode() {
+    return !!this._preferences.portalMode;
+  }
+
+  get skin() {
+    return this._preferences.skin || SKINS.NEON;
+  }
+
   setTheme(themeName) {
     const valid = ['day', 'night', 'neon', 'classic', 'retro'];
     if (valid.includes(themeName)) {
@@ -41,7 +51,6 @@ export class PreferenceService {
   }
 
   toggleDayNight() {
-    // 若当前为 day 则切 night；否则一律切 day
     const nextTheme = this.theme === 'day' ? 'night' : 'day';
     this.setTheme(nextTheme);
     return nextTheme;
@@ -68,6 +77,19 @@ export class PreferenceService {
   setLastPlayerName(name) {
     if (typeof name === 'string' && name.trim()) {
       this._preferences.lastPlayerName = name.trim().slice(0, 12);
+      this._storage.savePreferences(this._preferences);
+    }
+  }
+
+  setPortalMode(enabled) {
+    this._preferences.portalMode = !!enabled;
+    this._storage.savePreferences(this._preferences);
+  }
+
+  setSkin(skinName) {
+    const valid = Object.values(SKINS);
+    if (valid.includes(skinName)) {
+      this._preferences.skin = skinName;
       this._storage.savePreferences(this._preferences);
     }
   }

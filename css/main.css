@@ -473,3 +473,153 @@ body::before {
 .hidden {
   display: none !important;
 }
+
+/* ====================================================
+   v1.3: Badge, Combo HUD, Toast & Achievements Modal
+==================================================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.portal-badge {
+  background: rgba(0, 243, 255, 0.15);
+  color: #00f3ff;
+  border: 1px solid rgba(0, 243, 255, 0.4);
+}
+
+.combo-badge {
+  background: rgba(255, 149, 0, 0.2);
+  color: #ff9500;
+  border: 1px solid rgba(255, 149, 0, 0.5);
+  animation: comboPulse 0.4s ease-in-out infinite alternate;
+}
+
+.combo-badge.fever {
+  background: rgba(255, 59, 48, 0.25);
+  color: #ff3b30;
+  border: 1px solid rgba(255, 59, 48, 0.8);
+  box-shadow: 0 0 10px rgba(255, 59, 48, 0.5);
+}
+
+@keyframes comboPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+/* Toast 浮层 */
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  background: rgba(20, 24, 33, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 215, 0, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 15px rgba(255, 215, 0, 0.3);
+  color: #ffffff;
+  padding: 12px 16px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 9999;
+  transform: translateX(120%);
+  transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.toast.show {
+  transform: translateX(0);
+}
+
+.toast-icon {
+  font-size: 1.8rem;
+}
+
+.toast-head {
+  font-size: 0.75rem;
+  color: #ffd700;
+  font-weight: bold;
+}
+
+.toast-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 2px 0;
+}
+
+.toast-desc {
+  font-size: 0.8rem;
+  color: #a0aec0;
+}
+
+/* 成就弹窗 */
+.modal-lg {
+  max-width: 540px;
+}
+
+.achievements-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.achievement-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.2s ease;
+}
+
+.achievement-item.unlocked {
+  border-color: rgba(255, 215, 0, 0.4);
+  background: rgba(255, 215, 0, 0.08);
+}
+
+.achievement-item.locked {
+  opacity: 0.55;
+  filter: grayscale(80%);
+}
+
+.ach-icon {
+  font-size: 1.8rem;
+}
+
+.ach-info {
+  flex: 1;
+}
+
+.ach-name {
+  font-weight: bold;
+  font-size: 0.95rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.ach-status {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: #ffd700;
+}
+
+.achievement-item.locked .ach-status {
+  color: #718096;
+}
+
+.ach-desc {
+  font-size: 0.8rem;
+  color: #a0aec0;
+  margin-top: 2px;
+}

@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/infrastructure/audio/WebAudioEngine.js
- * @description: Web Audio 统一音频门面 (v1.2: 增补特殊道具金苹果、加速果、减速果、修剪剪刀音效)
+ * @description: Web Audio 统一音频门面 (v1.3: 增补穿墙量子折跃滑音与成就解锁三连音音效)
  */
 import { BgmSynthesizer } from './BgmSynthesizer.js';
 
@@ -203,21 +203,21 @@ export class WebAudioEngine {
         osc.frequency.setValueAtTime(520, now + offset);
 
         gain.gain.setValueAtTime(0.2, now + offset);
-        gain.gain.linearRampToValueAtTime(0.01, now + offset + 0.03);
+        gain.gain.linearRampToValueAtTime(0.01, now + offset + 0.035);
 
         osc.connect(gain);
         gain.connect(this.ctx.destination);
 
         osc.start(now + offset);
-        osc.stop(now + offset + 0.03);
+        osc.stop(now + offset + 0.035);
       });
     } catch (e) {}
   }
 
   /**
-   * 死亡音效：锯齿波 320Hz 骤降至 65Hz 指数衰减（0.30 秒）
+   * v1.3: 穿墙量子折跃滑音 (正弦波 440Hz -> 880Hz 跃升，0.08s)
    */
-  playGameOverSound() {
+  playPortalSound() {
     if (!this.soundEnabled) return;
     this.initContext();
     if (!this.ctx) return;
@@ -227,25 +227,56 @@ export class WebAudioEngine {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(320, now);
-      osc.frequency.exponentialRampToValueAtTime(65, now + 0.3);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
 
-      gain.gain.setValueAtTime(0.35, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
 
       osc.start(now);
-      osc.stop(now + 0.3);
+      osc.stop(now + 0.08);
     } catch (e) {}
   }
 
   /**
-   * 按钮点击音效：短促方波 440Hz（0.03 秒）
+   * v1.3: 成就解锁喜庆琶音 (C5 -> E5 -> G5 -> C6 快速跳进, 0.28s)
    */
-  playClickSound() {
+  playAchievementSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      notes.forEach((freq, idx) => {
+        const noteStart = now + idx * 0.06;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, noteStart);
+
+        gain.gain.setValueAtTime(0.22, noteStart);
+        gain.gain.linearRampToValueAtTime(0.01, noteStart + 0.08);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(noteStart);
+        osc.stop(noteStart + 0.08);
+      });
+    } catch (e) {}
+  }
+
+  /**
+   * 转向音效：超短促轻微哔声（方波 400Hz，0.03 秒）
+   */
+  playTurnSound() {
     if (!this.soundEnabled) return;
     this.initContext();
     if (!this.ctx) return;
@@ -256,9 +287,9 @@ export class WebAudioEngine {
       const gain = this.ctx.createGain();
 
       osc.type = 'square';
-      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(400, now);
 
-      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.setValueAtTime(0.08, now);
       gain.gain.linearRampToValueAtTime(0.01, now + 0.03);
 
       osc.connect(gain);
@@ -270,35 +301,58 @@ export class WebAudioEngine {
   }
 
   /**
-   * 创下纪录/上榜音效：三角波 523Hz(C5) -> 659Hz(E5) -> 784Hz(G5) 向上琶音
+   * 死亡/碰撞音效：白噪声与低沉方波跌落（160Hz -> 40Hz，0.3 秒）
    */
-  playRecordSound() {
+  playGameOverSound() {
+    this.triggerBgmGameOver();
     if (!this.soundEnabled) return;
     this.initContext();
     if (!this.ctx) return;
 
     try {
       const now = this.ctx.currentTime;
-      const notes = [523.25, 659.25, 783.99];
-      const stepDuration = 0.1;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
 
-      notes.forEach((freq, idx) => {
-        const startTime = now + idx * stepDuration;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.linearRampToValueAtTime(40, now + 0.3);
 
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
 
-        gain.gain.setValueAtTime(0.2, startTime);
-        gain.gain.linearRampToValueAtTime(0.01, startTime + stepDuration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
 
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } catch (e) {}
+  }
 
-        osc.start(startTime);
-        osc.stop(startTime + stepDuration);
-      });
+  /**
+   * 按钮点击/通用 UI 交互音效
+   */
+  playClickSound() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(500, now);
+
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.02);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.02);
     } catch (e) {}
   }
 }

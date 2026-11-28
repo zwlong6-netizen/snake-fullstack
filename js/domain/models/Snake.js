@@ -1,6 +1,6 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/domain/models/Snake.js
- * @description: 蛇实体，严格封装节点状态与移动进食行为 (v1.2 增补安全修剪方法 shrink)
+ * @description: 蛇实体，严格封装节点状态与移动进食行为 (v1.2: 增补安全修剪方法 shrink，v1.3: 统一移动与转向别名)
  */
 import { Direction } from './Direction.js';
 import { CellCoordinate } from './CellCoordinate.js';
@@ -40,6 +40,10 @@ export class Snake {
     return this._currentDirection;
   }
 
+  get direction() {
+    return this._currentDirection;
+  }
+
   peekNextHead(direction = this._currentDirection) {
     return this.head.translate(direction.dx, direction.dy);
   }
@@ -53,13 +57,19 @@ export class Snake {
     return true;
   }
 
-  move(nextHead) {
+  turn(newDirection) {
+    return this.changeDirection(newDirection);
+  }
+
+  move(nextHead, grow = false) {
     this._segments.unshift(nextHead);
-    this._segments.pop();
+    if (!grow) {
+      this._segments.pop();
+    }
   }
 
   growAndMove(nextHead) {
-    this._segments.unshift(nextHead);
+    this.move(nextHead, true);
   }
 
   /**

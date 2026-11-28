@@ -1,11 +1,12 @@
 /**
  * @file: /Users/zwl/Desktop/test2/js/main.js
- * @description: 贪吃蛇 v1.2 单机网页版顶层启动入口与依赖装配 (Bootstrap)
+ * @description: 贪吃蛇 v1.3 单机网页版顶层启动入口与依赖装配 (Bootstrap)
  */
 import { LocalStorageAdapter } from './infrastructure/storage/LocalStorageAdapter.js';
 import { WebAudioEngine } from './infrastructure/audio/WebAudioEngine.js';
 import { ScoreboardService } from './application/ScoreboardService.js';
 import { PreferenceService } from './application/PreferenceService.js';
+import { AchievementService } from './application/AchievementService.js';
 import { GameCoordinator } from './application/GameCoordinator.js';
 import { CanvasRenderer } from './presentation/CanvasRenderer.js';
 import { UIManager } from './presentation/UIManager.js';
@@ -14,107 +15,96 @@ import { TouchHandler } from './presentation/TouchHandler.js';
 import { ParticleSystem } from './presentation/ParticleSystem.js';
 import { ScreenShaker } from './presentation/ScreenShaker.js';
 
-document.addEventListener('DOMContentLoaded', () => {
-  // 1. 实例化基础设施层
+window.addEventListener('DOMContentLoaded', () => {
+  // 1. 基础设施与数据层
   const storageAdapter = new LocalStorageAdapter();
   const audioEngine = new WebAudioEngine();
-
-  // 2. 实例化应用层服务
-  const preferenceService = new PreferenceService(storageAdapter);
   const scoreboardService = new ScoreboardService(storageAdapter);
+  const preferenceService = new PreferenceService(storageAdapter);
+  const achievementService = new AchievementService(storageAdapter);
 
-  // 同步用户初始偏好 (音效、BGM 与主题)
-  audioEngine.setSoundEnabled(preferenceService.soundEnabled);
-  audioEngine.setBgmEnabled(preferenceService.bgmEnabled);
-  document.documentElement.setAttribute('data-theme', preferenceService.theme);
-
-  // 3. 表现层组件与特效实例化
+  // 2. 表现层
   const canvas = document.getElementById('game-canvas');
-  const canvasContainer = document.getElementById('canvas-container');
-  const particleSystem = new ParticleSystem(200);
-  const screenShaker = new ScreenShaker(canvasContainer);
-
-  const canvasRenderer = new CanvasRenderer(canvas, preferenceService.theme, particleSystem);
+  const canvasRenderer = new CanvasRenderer(canvas, 20);
   const uiManager = new UIManager();
   uiManager.initElements();
+
+  const particleSystem = new ParticleSystem(canvasRenderer.ctx, 200);
+  const screenShaker = new ScreenShaker(canvas);
+
+  // 3. 应用偏好初始化
+  canvasRenderer.setTheme(preferenceService.theme);
+  canvasRenderer.setSkin(preferenceService.skin);
+  document.documentElement.setAttribute('data-theme', preferenceService.theme);
+  audioEngine.setSoundEnabled(preferenceService.soundEnabled);
+  audioEngine.setBgmEnabled(preferenceService.bgmEnabled);
   uiManager.updateMuteButton(preferenceService.soundEnabled);
   uiManager.updateBgmButton(preferenceService.bgmEnabled);
   uiManager.updateThemeButton(preferenceService.theme);
+  uiManager.updatePortalBadge(preferenceService.portalMode);
 
-  // 4. 总协调器装配
+  // 4. 应用主协调器
   const coordinator = new GameCoordinator({
     canvasRenderer,
+    uiManager,
     audioEngine,
     scoreboardService,
     preferenceService,
-    uiManager,
+    achievementService,
     particleSystem,
     screenShaker
   });
 
-  // 5. 输入交互挂接
-  const keyboardHandler = new KeyboardHandler(coordinator);
-  keyboardHandler.bind();
+  // 5. 输入适配器
+  new KeyboardHandler(coordinator, uiManager, preferenceService);
+  new TouchHandler(canvas, coordinator);
 
-  const touchHandler = new TouchHandler(coordinator, canvasContainer);
-  touchHandler.bind();
-
-  // 6. UI 事件绑定
-  const activateAudio = () => {
-    audioEngine.initContext();
-    window.removeEventListener('click', activateAudio);
-    window.removeEventListener('keydown', activateAudio);
-    window.removeEventListener('touchstart', activateAudio);
-  };
-  window.addEventListener('click', activateAudio);
-  window.addEventListener('keydown', activateAudio);
-  window.addEventListener('touchstart', activateAudio);
-
+  // 6. UI 事件监听
   if (uiManager.dom.btnPlayPause) {
     uiManager.dom.btnPlayPause.addEventListener('click', () => {
-      audioEngine.initContext();
-      if (coordinator.state === 'READY') {
-        coordinator.start();
-      } else if (coordinator.state === 'PLAYING') {
-        coordinator.pause();
-      } else if (coordinator.state === 'PAUSED') {
-        coordinator.resume();
-      } else {
-        coordinator.restart();
-      }
+      coordinator.togglePlayPause();
     });
   }
 
   if (uiManager.dom.btnRestart) {
     uiManager.dom.btnRestart.addEventListener('click', () => {
-      audioEngine.initContext();
       coordinator.restart();
     });
   }
 
   if (uiManager.dom.btnMute) {
     uiManager.dom.btnMute.addEventListener('click', () => {
-      const nextState = !preferenceService.soundEnabled;
-      preferenceService.setSoundEnabled(nextState);
-      audioEngine.setSoundEnabled(nextState);
-      uiManager.updateMuteButton(nextState);
-      if (uiManager.dom.toggleSound) {
-        uiManager.dom.toggleSound.checked = nextState;
-      }
+      const next = !preferenceService.soundEnabled;
+      preferenceService.setSoundEnabled(next);
+      audioEngine.setSoundEnabled(next);
+      uiManager.updateMuteButton(next);
+      audioEngine.playClickSound();
     });
   }
 
   if (uiManager.dom.btnBgm) {
     uiManager.dom.btnBgm.addEventListener('click', () => {
-      coordinator.toggleBgm();
+      const next = !preferenceService.bgmEnabled;
+      preferenceService.setBgmEnabled(next);
+      audioEngine.setBgmEnabled(next);
+      uiManager.updateBgmButton(next);
+      audioEngine.playClickSound();
     });
   }
 
-  // v1.2 增补：昼夜主题切换按钮点击
   if (uiManager.dom.btnThemeToggle) {
     uiManager.dom.btnThemeToggle.addEventListener('click', () => {
+      const nextTheme = preferenceService.toggleDayNight();
+      document.documentElement.setAttribute('data-theme', nextTheme);
+      canvasRenderer.setTheme(nextTheme);
+      uiManager.updateThemeButton(nextTheme);
+      if (uiManager.dom.selectTheme) {
+        uiManager.dom.selectTheme.value = nextTheme;
+      }
       audioEngine.playClickSound();
-      coordinator.toggleTheme();
+      if (coordinator.session) {
+        canvasRenderer.render(coordinator.session);
+      }
     });
   }
 
@@ -122,6 +112,19 @@ document.addEventListener('DOMContentLoaded', () => {
     uiManager.dom.btnLeaderboard.addEventListener('click', () => {
       audioEngine.playClickSound();
       uiManager.showLeaderboardModal(scoreboardService.leaderboard);
+    });
+  }
+
+  if (uiManager.dom.btnAchievements) {
+    uiManager.dom.btnAchievements.addEventListener('click', () => {
+      audioEngine.playClickSound();
+      uiManager.showAchievementsModal(achievementService.getAllAchievements());
+    });
+  }
+
+  if (uiManager.dom.btnCloseAchievements) {
+    uiManager.dom.btnCloseAchievements.addEventListener('click', () => {
+      uiManager.hideAchievementsModal();
     });
   }
 
@@ -133,19 +136,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (uiManager.dom.btnClearLeaderboard) {
     uiManager.dom.btnClearLeaderboard.addEventListener('click', () => {
-      if (confirm('确定要清空本地所有排行榜记录及最高分吗？')) {
-        scoreboardService.clear();
-        uiManager.updateScoreboard(coordinator.session ? coordinator.session.score : 0, 0);
-        uiManager.showLeaderboardModal([]);
-      }
+      audioEngine.playClickSound();
+      scoreboardService.clearLeaderboard();
+      uiManager.updateHighScore(0);
+      uiManager.showLeaderboardModal([]);
     });
   }
 
-  if (uiManager.dom.btnSubmitRank) {
-    uiManager.dom.btnSubmitRank.addEventListener('click', () => {
-      const name = (uiManager.dom.playerNameInput.value || '').trim();
+  if (uiManager.dom.btnSaveScore) {
+    uiManager.dom.btnSaveScore.addEventListener('click', () => {
+      audioEngine.playClickSound();
+      const name = uiManager.dom.inputPlayerName ? uiManager.dom.inputPlayerName.value : 'Player 1';
       const currentScore = coordinator.session ? coordinator.session.score : 0;
-      scoreboardService.submitRecord({
+      scoreboardService.recordScore({
         playerName: name,
         score: currentScore,
         difficulty: coordinator.session ? coordinator.session.difficulty : preferenceService.difficulty
@@ -169,6 +172,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (uiManager.dom.selectTheme) {
         uiManager.dom.selectTheme.value = preferenceService.theme;
       }
+      if (uiManager.dom.selectSkin) {
+        uiManager.dom.selectSkin.value = preferenceService.skin;
+      }
       if (uiManager.dom.selectDifficulty) {
         uiManager.dom.selectDifficulty.value = preferenceService.difficulty;
       }
@@ -177,6 +183,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (uiManager.dom.toggleBgm) {
         uiManager.dom.toggleBgm.checked = preferenceService.bgmEnabled;
+      }
+      if (uiManager.dom.togglePortal) {
+        uiManager.dom.togglePortal.checked = preferenceService.portalMode;
       }
       uiManager.showSettingsModal();
     });
@@ -197,6 +206,28 @@ document.addEventListener('DOMContentLoaded', () => {
       uiManager.updateThemeButton(newTheme);
       if (coordinator.session) {
         canvasRenderer.render(coordinator.session);
+      }
+    });
+  }
+
+  if (uiManager.dom.selectSkin) {
+    uiManager.dom.selectSkin.addEventListener('change', (e) => {
+      const newSkin = e.target.value;
+      preferenceService.setSkin(newSkin);
+      canvasRenderer.setSkin(newSkin);
+      if (coordinator.session) {
+        canvasRenderer.render(coordinator.session);
+      }
+    });
+  }
+
+  if (uiManager.dom.togglePortal) {
+    uiManager.dom.togglePortal.addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      preferenceService.setPortalMode(enabled);
+      uiManager.updatePortalBadge(enabled);
+      if (coordinator.session) {
+        coordinator.session.portalMode = enabled;
       }
     });
   }
@@ -241,6 +272,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 7. 初始化进入就绪状态
+  // 7. 初始化就绪
   coordinator.init();
 });

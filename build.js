@@ -35,6 +35,7 @@ function getBundleScript() {
     'js/presentation/UIManager.js',
     // 5. 应用层
     'js/application/ScoreboardService.js',
+    'js/application/AchievementService.js',
     'js/application/PreferenceService.js',
     'js/application/GameCoordinator.js',
     // 6. 输入处理

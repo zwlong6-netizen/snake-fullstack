@@ -740,3 +740,109 @@
   task-doc: docs/tasks/task-S3-fix-standalone-inline.md
   task-id: "TASK-20261127-022"
   note: 派发紧急修复任务给开发工程师（关羽），要求将所有 JS 彻底纯内联进单个 HTML，零外链依赖。
+
+- id: evt-20261128-069
+  timestamp: 2026-11-28T10:36:45+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: Release
+  to-stage: S1-S2-Minor
+  payload:
+    mode: "minor"
+    iteration: "v1.3"
+    features: ["portal-mode", "combo-streak", "snake-skins", "achievements"]
+  note: 启动 v1.3 趣味特性迭代，老板明确批示按 🟢 轻量迭代档 (Minor) 极速推进。
+
+- id: evt-20261128-070
+  timestamp: 2026-11-28T10:36:50+08:00
+  type: task-dispatch
+  actor: pm
+  to: 方案架构师（周瑜）
+  task-doc: docs/tasks/task-S1S2-snake-v1.3-fun-features-design.md
+  task-id: "TASK-20261128-023"
+  note: 派发 v1.3 趣味特性体系设计任务给方案架构师（周瑜）。
+
+- id: evt-20261128-071
+  timestamp: 2026-11-28T10:38:00+08:00
+  type: task-handback
+  actor: 方案架构师（周瑜）
+  from: 方案架构师（周瑜）
+  artifact: docs/design/snake-web-v1.3-fun-spec.md
+  task-id: "TASK-20261128-023"
+  note: S1/S2 轻量一体化趣味特性设计说明书交付完成。
+
+- id: evt-20261128-072
+  timestamp: 2026-11-28T10:38:15+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S1-S2-Minor
+  to-stage: S3-Minor
+  payload:
+    spec-doc: docs/design/snake-web-v1.3-fun-spec.md
+    mode: "minor"
+    iteration: "v1.3"
+  note: 绿色轻量通道直通 S3 开发阶段（免冗余门禁）。
+
+- id: evt-20261128-073
+  timestamp: 2026-11-28T10:38:20+08:00
+  type: task-dispatch
+  actor: pm
+  to: 开发工程师（关羽）
+  task-doc: docs/tasks/task-S3-snake-v1.3-fun-implementation.md
+  task-id: "TASK-20261128-024"
+  note: 派发 v1.3 趣味特性开发、单测扩充与纯内联构建任务给开发工程师（关羽）。
+
+- id: evt-20261128-074
+  timestamp: 2026-11-28T10:44:00+08:00
+  type: task-handback
+  actor: 开发工程师（关羽）
+  from: 开发工程师（关羽）
+  artifact: js/**, css/**, snake-standalone.html, docs/testing/snake-v1.3-unit-test-report.md
+  task-id: "TASK-20261128-024"
+  note: S3/S4 编码开发、单测扩充（163项 100% 全绿）与 100% 纯内联 standalone 构建交付完成。
+
+- id: evt-20261128-075
+  timestamp: 2026-11-28T10:45:00+08:00
+  type: stage-transition
+  actor: pm
+  from-stage: S3-Minor
+  to-stage: S6-Minor
+  payload:
+    unit-report: docs/testing/snake-v1.3-unit-test-report.md
+    mode: "minor"
+    iteration: "v1.3"
+  note: 绿色通道直通 S6 轻量测试验收阶段。
+
+- id: evt-20261128-076
+  timestamp: 2026-11-28T10:45:10+08:00
+  type: task-dispatch
+  actor: pm
+  to: 测试工程师（赵云）
+  task-doc: docs/tasks/task-S6-snake-v1.3-fun-testing.md
+  task-id: "TASK-20261128-025"
+  note: 派发 v1.3 趣味特性系统测试与离线双击验收任务给测试工程师（赵云）。
+
+- id: evt-20261128-077
+  timestamp: 2026-11-28T10:46:00+08:00
+  type: task-handback
+  actor: 测试工程师（赵云）
+  from: 测试工程师（赵云）
+  artifact: docs/testing/snake-web-v1.3-test-summary.md
+  task-id: "TASK-20261128-025"
+  note: S6 轻量验收交付完成，结论为 Pass（163/163 单测全绿，穿墙模式、Combo连击、4款皮肤、本地成就及纯内联单文件双击完全正常，Blocker=0, Major=0）。
+
+- id: evt-20261128-078
+  timestamp: 2026-11-28T10:46:15+08:00
+  type: sign-off
+  actor: pm
+  artifact: docs/testing/snake-web-v1.3-test-summary.md
+  decision: approved
+  note: 项目经理（刘备）完成 v1.3 轻量迭代双签确认，批准正式发布。
+
+- id: evt-20261128-079
+  timestamp: 2026-11-28T10:46:20+08:00
+  type: release
+  actor: pm
+  version: "v1.3.0"
+  status: Done
+  note: 贪吃蛇单机网页版 v1.3（趣味特性增强版）正式发布交付。
