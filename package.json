@@ -1,10 +1,13 @@
 {
-  "name": "snake-web",
-  "version": "1.1.0",
+  "name": "snake-monorepo",
+  "version": "2.1.0",
   "type": "module",
-  "description": "贪吃蛇网站 · 纯前端单机版 v1.1",
+  "description": "赛博朋克贪吃蛇 · 前后端工程项目 (Frontend + Spring Boot Backend)",
   "scripts": {
-    "build": "node build.js",
-    "test": "node tests/run-tests.js"
+    "build": "npm run build --prefix frontend",
+    "test:frontend": "npm run test --prefix frontend",
+    "test:backend": "cd backend && mvn test",
+    "test": "npm run test:frontend && npm run test:backend",
+    "start:backend": "cd backend && mvn spring-boot:run"
   }
 }
