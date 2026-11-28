@@ -1,0 +1,129 @@
+/* 认证与用户信息样式 */
+.auth-bar {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.auth-btn {
+  font-size: 0.85rem;
+  padding: 4px 10px;
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  color: var(--color-primary, #00f0ff);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.auth-btn:hover {
+  background: rgba(0, 240, 255, 0.25);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+}
+
+.auth-logged-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth-username-badge {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  background: rgba(0, 255, 128, 0.15);
+  border: 1px solid rgba(0, 255, 128, 0.5);
+  color: #00ff80;
+  border-radius: 4px;
+}
+
+.btn-icon-sm {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 2px 6px;
+  transition: background 0.2s;
+}
+
+.btn-icon-sm:hover {
+  background: rgba(255, 0, 80, 0.2);
+  border-color: rgba(255, 0, 80, 0.5);
+}
+
+/* 模态框内部组件 */
+.modal-auth {
+  max-width: 380px;
+}
+
+.auth-tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 16px;
+}
+
+.auth-tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #888;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.auth-tab-btn.active {
+  color: var(--color-primary, #00f0ff);
+  border-bottom-color: var(--color-primary, #00f0ff);
+}
+
+.auth-form-group {
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.auth-form-group label {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 4px;
+  color: #aaa;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.auth-input:focus {
+  outline: none;
+  border-color: var(--color-primary, #00f0ff);
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.auth-tip {
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  border-radius: 4px;
+  margin-top: 10px;
+  background: rgba(255, 50, 50, 0.15);
+  border: 1px solid rgba(255, 50, 50, 0.4);
+  color: #ff5252;
+}
+
+.auth-tip.success {
+  background: rgba(0, 255, 128, 0.15);
+  border: 1px solid rgba(0, 255, 128, 0.4);
+  color: #00ff80;
+}

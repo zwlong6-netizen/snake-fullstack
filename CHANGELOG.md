@@ -1,5 +1,26 @@
 # 更新日志 (CHANGELOG)
 
+## [v2.1.0] - 2026-11-28 (前后端分离重构 · Spring Boot 鉴权服务)
+### 核心新特性
+- 🌐 **前后端分离架构落地**：
+  - 新建独立 Java 后端工程模块 `backend/`，基于 Spring Boot 2.7.x + MyBatis + H2/MySQL 架构；
+  - 落地 `service-interface-separation` 与 `dao-mybatis-spec` 标准分层规范。
+- 🔐 **玩家账户与 JWT 鉴权体系**：
+  - 支持玩家注册与登录（密码采用 BCrypt 强加盐哈希，杜绝明文泄露）；
+  - 签发 HS512 JWT Token，配套 Spring WebMvc 鉴权拦截器与全局异常统一处理（Result 契约）；
+  - 提供当前用户信息接口 `/api/auth/me`。
+- 🖥️ **前端交互与状态打通**：
+  - 界面新增赛博风玩家登录/注册模态框及状态胶囊；
+  - 集成前端 `AuthClient` 与 `AuthUI`，支持 Token 自动携带与无缝注销；
+  - 保持离线单机零破坏降级与原有单文件双击秒开能力。
+
+### 质量与测试
+- 后端 Spring Boot 集成测试：3/3 项全部通过（含注册登录链路、重复注册拦截、未认证拦截）；
+- 前端自动化测试：213/213 项全部通过；
+- 打包构建（`bundle.js`, `snake-standalone.html`）无损生成。
+
+---
+
 ## [v2.0.0] - 2026-11-28 (重大里程碑 · Roguelike 肉鸽模式升级)
 ### 核心新特性
 - 🎲 **Roguelike 经验与升级系统 (Progression & EXP Bar)**：

@@ -1,0 +1,29 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: snake-backend
+  datasource:
+    url: jdbc:h2:mem:snakedb;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.snake.backend.model.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+jwt:
+  secret: SnakeSecretKeyCyberpunk2077NeonNightCityMatrixGameToken999
+  expiration-ms: 86400000
