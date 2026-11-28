@@ -5,7 +5,27 @@
 
 ---
 
-## 一、需求动态分级与模式一评估规范（MUST 遵守）
+## 一、分支隔离与特性研发流程（Git Branching & Isolation 铁律）
+
+**严禁在 `main` 主干分支上直接堆叠或修改代码！** 任何开发任务必须执行以下标准化闭环：
+
+1. **接单前置检出特性分支**：
+   - 收到研发需求后，Master **第一件事**必须基于最新主干创建特性分支：
+     ```bash
+     git checkout main && git pull (如有远程)
+     git checkout -b feature/<feature-name> # 或 fix/<bug-name>
+     ```
+   - 在多 Agent 并行或隔离场景下，使用 `git worktree` 或子 Agent 独立沙箱工作区，保持主干不受污染。
+2. **分支内专岗流水线**：
+   - 周瑜出方案 ➔ 关羽开发与自测 ➔ 陆逊审查 ➔ 赵云红队与集成测试。
+3. **机器验票合流（Merge to Main）**：
+   - 全栈单元测试（前端 + 后端）必须 100% PASS，Exit Code 必须为 0；
+   - 必须通过标准的非快进合并（`git merge --no-ff feature/...`）或 Pull Request 方式合入 `main`；
+   - 废弃的本地临时 worktree/分支及时清理。
+
+---
+
+## 二、需求动态分级与模式一评估规范（MUST 遵守）
 
 在收到用户的研发需求或功能任务时，**严禁直接无序堆代码**，必须首先向用户输出如下结构化评估简报：
 
